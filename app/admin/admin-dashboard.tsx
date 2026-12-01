@@ -38,7 +38,7 @@ const navigation = {
   handovers: { label: "Handovers", title: "Quote handovers", icon: ClipboardCheck },
 } satisfies Record<AdminSection, { label: string; title: string; icon: typeof Package }>;
 
-export default function AdminDashboard({ user }: { user: AdminIdentity }) {
+export default function AdminDashboard({ user, signOutPath }: { user: AdminIdentity; signOutPath: string }) {
   const [data, setData] = useState<CommerceOverview | null>(null);
   const [busy, setBusy] = useState(true);
   const [message, setMessage] = useState("");
@@ -52,7 +52,10 @@ export default function AdminDashboard({ user }: { user: AdminIdentity }) {
     try {
       const response = await fetch("/api/admin/commerce", { cache: "no-store" });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload.message || "Commerce data could not be loaded.");
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 403) setData(null);
+        throw new Error(payload.message || "Commerce data could not be loaded.");
+      }
       setData(payload);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Commerce data could not be loaded.");
@@ -94,7 +97,7 @@ export default function AdminDashboard({ user }: { user: AdminIdentity }) {
         })}
       </nav>
       <div className="admin-user"><span>{user.displayName.slice(0, 1).toUpperCase()}</span><div><b>{user.displayName}</b><small>{user.email}</small></div></div>
-      <a className="admin-signout" href="/signout-with-chatgpt?return_to=/"><LogOut />Sign out</a>
+      <a className="admin-signout" href={signOutPath}><LogOut />Sign out</a>
     </aside>
 
     <section className="admin-workspace">

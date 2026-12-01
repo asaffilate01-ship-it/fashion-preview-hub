@@ -148,7 +148,8 @@
 @media (max-width: 760px) {
   .admin-page { display: block; }
   .admin-sidebar { min-height: 0; padding: 13px 15px; position: static; display: grid; grid-template-columns: 1fr auto; align-items: center; }
-  .admin-sidebar-copy, .admin-sidebar nav, .admin-user, .admin-signout { display: none; }
+  .admin-sidebar-copy, .admin-sidebar nav, .admin-user { display: none; }
+  .admin-signout { min-height: 44px; color: #e5e2dc; }
   .admin-workspace { padding: 0 13px 60px; }
   .admin-topbar { min-height: 92px; }
   .admin-topbar h1 { font-size: 23px; }
