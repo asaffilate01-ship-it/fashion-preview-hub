@@ -101,7 +101,7 @@ test("trade pricing snapshots and audit records are versioned and scoped to Pro 
 test("pricing is admin-only and catalogue seed no longer invents twelve in-stock units", () => {
   const component = source("app/admin/admin-dashboard.tsx");
   assert.match(component, /<PricingPanel questions=/);
-  assert.match(component, /TabsTrigger value="pricing"/);
+  assert.match(component, /TabsContent value="pricing"/);
   const api = source("app/api/admin/pricing/route.ts");
   assert.match(api, /getAdminIdentity/);
   assert.match(api, /"Cache-Control": "no-store"/);

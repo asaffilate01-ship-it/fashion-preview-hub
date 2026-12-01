@@ -63,7 +63,7 @@ test("production admin integrates a mobile friendly plan registry", () => {
   const editor = source("app/admin/production-panel.tsx");
   const css = source("app/admin/production-panel.module.css");
   assert.match(dashboard, /ProductionPanel/);
-  assert.match(dashboard, /TabsTrigger value="production"/);
+  assert.match(dashboard, /TabsContent value="production"/);
   assert.match(editor, /Create planning draft/);
   assert.match(editor, /Save plan and audit change/);
   assert.match(editor, /commercial terms reviewed \(does not confirm payment\)/i);

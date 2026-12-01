@@ -15,11 +15,6 @@ const emptyFields: HandoverFields = {
   buyerLegalName: "", billingAddress: "", deliveryAddress: "", billingCountry: "",
   purchaseOrderReference: "", depositBps: 0, notes: "",
 };
-const none: HandoverChecks = {
-  buyerDetailsReviewed: false, vatTreatmentReviewed: false,
-  paymentTermsReviewed: false, specificationReviewed: false,
-};
-
 function BuyerFields({ fields, change, disabled }: {
   fields: HandoverFields; change: (fields: HandoverFields) => void; disabled: boolean;
 }) {

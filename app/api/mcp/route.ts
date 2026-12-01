@@ -1,0 +1,51 @@
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { z } from "zod";
+import { getPublishedCatalogue } from "@/db/commerce";
+import { featuredProducts } from "@/lib/featured-products";
+import { rateLimitResponse } from "@/lib/rate-limit";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request: Request) {
+  const origin = request.headers.get("origin");
+  if (origin !== null && origin !== new URL(request.url).origin) return new Response(null, { status: 403 });
+  const limited = rateLimitResponse(request, "catalogue-mcp", 60, 60);
+  if (limited) return limited;
+
+  const server = new McpServer({ name: "kalethon-catalogue", version: "1.0.0" });
+  server.registerTool("search_catalogue", {
+    description: "Search published KALËTHON merchandise by name, SKU, colour or material. Availability applies to the whole product. Confirm the selected size at checkout.",
+    inputSchema: { query: z.string().trim().min(1).max(100), limit: z.number().int().min(1).max(20).default(8) },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  }, async ({ query, limit }) => {
+    try {
+      const products = await getPublishedCatalogue({ seed: false });
+      const designs = new Map(featuredProducts.map((piece) => [piece.sku, piece]));
+      const terms = query.toLowerCase().split(/\s+/);
+      const matches = products.filter((product) => {
+        const piece = designs.get(product.sku);
+        const fields = [product.name, product.category, product.sku, piece?.colour, piece?.material].join(" ").toLowerCase();
+        return terms.every((term) => fields.includes(term));
+      });
+      const items = matches.slice(0, limit).map((product) => {
+        const piece = designs.get(product.sku);
+        return {
+          name: product.name, sku: product.sku, currency: "GBP", priceMinorUnits: product.price,
+          availability: product.tracked ? (product.available > 0 ? "in_stock" : "out_of_stock") : "untracked",
+          productUrl: piece ? `https://kalethon.com/products/${piece.slug}` : undefined,
+        };
+      });
+      return { content: [{ type: "text", text: JSON.stringify({ total: matches.length, items }) }] };
+    } catch {
+      return { isError: true, content: [{ type: "text", text: "The live catalogue is unavailable. Prices and availability could not be verified." }] };
+    }
+  });
+  const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true, maxRequestBodySize: 8192 });
+  await server.connect(transport);
+  try {
+    return await transport.handleRequest(request);
+  } finally {
+    await server.close();
+  }
+}

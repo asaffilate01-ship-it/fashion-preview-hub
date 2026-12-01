@@ -1,3 +1,4 @@
+import type { AdminSection } from "@/lib/staff-permissions";
 import { ensureCommerceSchema } from "./bootstrap";
 import type { CommerceInventoryRow, CommerceOrder, CommerceOverview, CommerceProduct, CommerceQuestion, StorefrontProduct } from "@/lib/commerce-types";
 
@@ -26,8 +27,8 @@ async function db() {
   return env.DB;
 }
 
-function rows<T>(result: D1Result<T>) {
-  return result.results ?? [];
+function rows<T>(result: D1Result<T> | null) {
+  return result?.results ?? [];
 }
 
 export async function seedCommerceCatalogue() {
@@ -42,16 +43,16 @@ export async function seedCommerceCatalogue() {
   await database.batch(statements);
 }
 
-export async function getCommerceOverview(): Promise<CommerceOverview> {
-  await seedCommerceCatalogue();
+export async function getCommerceOverview(sections: readonly AdminSection[]): Promise<CommerceOverview> {
+  if (sections.includes("products") || sections.includes("inventory")) await seedCommerceCatalogue();
   const database = await db();
   const [productsResult, inventoryResult, ordersResult, questionsResult, metrics, salesResult] = await Promise.all([
-    database.prepare("SELECT id, sku, slug, name, category, product_type AS productType, description, image, price, compare_at_price AS compareAtPrice, cost, active, featured, track_inventory AS trackInventory, created_at AS createdAt, updated_at AS updatedAt FROM commerce_products ORDER BY active DESC, category, name").all<CommerceProduct>(),
-    database.prepare("SELECT i.id, i.product_id AS productId, p.name AS productName, i.sku, i.option_name AS optionName, i.size, i.colour, i.stock_on_hand AS stockOnHand, i.stock_reserved AS stockReserved, (i.stock_on_hand - i.stock_reserved) AS available, i.reorder_point AS reorderPoint, i.updated_at AS updatedAt FROM commerce_inventory i JOIN commerce_products p ON p.id = i.product_id ORDER BY available ASC, p.name").all<CommerceInventoryRow>(),
-    database.prepare("SELECT id, order_number AS orderNumber, stripe_session_id AS stripeSessionId, status, payment_status AS paymentStatus, fulfilment_status AS fulfilmentStatus, customer_name AS customerName, customer_email AS customerEmail, currency, subtotal, shipping, tax, total, created_at AS createdAt, updated_at AS updatedAt FROM commerce_orders ORDER BY created_at DESC LIMIT 100").all<CommerceOrder>(),
-    database.prepare("SELECT id, customer_name AS customerName, customer_email AS customerEmail, order_number AS orderNumber, subject, message, status, priority, created_at AS createdAt, updated_at AS updatedAt FROM commerce_questions ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END, created_at DESC LIMIT 100").all<CommerceQuestion>(),
-    database.prepare("SELECT COALESCE(SUM(CASE WHEN created_at >= datetime('now','-30 days') AND payment_status = 'paid' THEN total ELSE 0 END),0) AS revenue30, SUM(CASE WHEN created_at >= datetime('now','-30 days') AND payment_status = 'paid' THEN 1 ELSE 0 END) AS orders30, SUM(CASE WHEN status NOT IN ('completed','cancelled') THEN 1 ELSE 0 END) AS openOrders FROM commerce_orders").first<{ revenue30: number; orders30: number; openOrders: number }>(),
-    database.prepare("SELECT substr(created_at,1,10) AS date, SUM(total) AS revenue, COUNT(*) AS orders FROM commerce_orders WHERE created_at >= datetime('now','-30 days') AND payment_status = 'paid' GROUP BY substr(created_at,1,10) ORDER BY date").all<{ date: string; revenue: number; orders: number }>(),
+    sections.includes("products") ? database.prepare("SELECT id, sku, slug, name, category, product_type AS productType, description, image, price, compare_at_price AS compareAtPrice, cost, active, featured, track_inventory AS trackInventory, created_at AS createdAt, updated_at AS updatedAt FROM commerce_products ORDER BY active DESC, category, name").all<CommerceProduct>() : null,
+    sections.includes("inventory") ? database.prepare("SELECT i.id, i.product_id AS productId, p.name AS productName, i.sku, i.option_name AS optionName, i.size, i.colour, i.stock_on_hand AS stockOnHand, i.stock_reserved AS stockReserved, (i.stock_on_hand - i.stock_reserved) AS available, i.reorder_point AS reorderPoint, i.updated_at AS updatedAt FROM commerce_inventory i JOIN commerce_products p ON p.id = i.product_id ORDER BY available ASC, p.name").all<CommerceInventoryRow>() : null,
+    sections.includes("orders") ? database.prepare("SELECT id, order_number AS orderNumber, stripe_session_id AS stripeSessionId, status, payment_status AS paymentStatus, fulfilment_status AS fulfilmentStatus, customer_name AS customerName, customer_email AS customerEmail, currency, subtotal, shipping, tax, total, created_at AS createdAt, updated_at AS updatedAt FROM commerce_orders ORDER BY created_at DESC LIMIT 100").all<CommerceOrder>() : null,
+    sections.includes("questions") ? database.prepare("SELECT id, customer_name AS customerName, customer_email AS customerEmail, order_number AS orderNumber, subject, message, status, priority, created_at AS createdAt, updated_at AS updatedAt FROM commerce_questions ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END, created_at DESC LIMIT 100").all<CommerceQuestion>() : null,
+    sections.includes("overview") ? database.prepare("SELECT COALESCE(SUM(CASE WHEN created_at >= datetime('now','-30 days') AND payment_status = 'paid' THEN total ELSE 0 END),0) AS revenue30, SUM(CASE WHEN created_at >= datetime('now','-30 days') AND payment_status = 'paid' THEN 1 ELSE 0 END) AS orders30, SUM(CASE WHEN status NOT IN ('completed','cancelled') THEN 1 ELSE 0 END) AS openOrders FROM commerce_orders").first<{ revenue30: number; orders30: number; openOrders: number }>() : null,
+    sections.includes("overview") ? database.prepare("SELECT substr(created_at,1,10) AS date, SUM(total) AS revenue, COUNT(*) AS orders FROM commerce_orders WHERE created_at >= datetime('now','-30 days') AND payment_status = 'paid' GROUP BY substr(created_at,1,10) ORDER BY date").all<{ date: string; revenue: number; orders: number }>() : null,
   ]);
   const products = rows(productsResult).map((item) => ({ ...item, active: Boolean(item.active), featured: Boolean(item.featured), trackInventory: Boolean(item.trackInventory) }));
   const inventory = rows(inventoryResult);
@@ -60,7 +61,7 @@ export async function getCommerceOverview(): Promise<CommerceOverview> {
   const revenue30 = Number(metrics?.revenue30 ?? 0);
   const orders30 = Number(metrics?.orders30 ?? 0);
   const productCost = new Map(products.map((product) => [product.id, product.cost]));
-  const grossCostResult = await database.prepare("SELECT oi.product_id AS productId, SUM(oi.quantity) AS quantity FROM commerce_order_items oi JOIN commerce_orders o ON o.id = oi.order_id WHERE o.created_at >= datetime('now','-30 days') AND o.payment_status = 'paid' GROUP BY oi.product_id").all<{ productId: string; quantity: number }>();
+  const grossCostResult = sections.includes("overview") ? await database.prepare("SELECT oi.product_id AS productId, SUM(oi.quantity) AS quantity FROM commerce_order_items oi JOIN commerce_orders o ON o.id = oi.order_id WHERE o.created_at >= datetime('now','-30 days') AND o.payment_status = 'paid' GROUP BY oi.product_id").all<{ productId: string; quantity: number }>() : null;
   const cost30 = rows(grossCostResult).reduce((sum, item) => sum + (productCost.get(item.productId) ?? 0) * Number(item.quantity), 0);
   return {
     kpis: {
@@ -77,9 +78,11 @@ export async function getCommerceOverview(): Promise<CommerceOverview> {
   };
 }
 
-export async function getPublishedCatalogue(): Promise<StorefrontProduct[]> {
-  await seedCommerceCatalogue();
-  const database = await db();
+export async function getPublishedCatalogue(options: { seed?: boolean } = {}): Promise<StorefrontProduct[]> {
+  if (options.seed !== false) await seedCommerceCatalogue();
+  const { env } = await import("cloudflare:workers");
+  const database = env.DB;
+  if (!database) throw new Error("COMMERCE_DB_BINDING_MISSING");
   const result = await database.prepare("SELECT p.id, p.sku, p.slug, p.name, p.category, p.product_type AS productType, p.description, p.image, p.price, p.featured, p.track_inventory AS tracked, COALESCE(SUM(i.stock_on_hand - i.stock_reserved), 0) AS available FROM commerce_products p LEFT JOIN commerce_inventory i ON i.product_id = p.id WHERE p.active = 1 GROUP BY p.id ORDER BY p.featured DESC, p.category, p.created_at").all<StorefrontProduct>();
   return rows(result).map((product) => ({ ...product, featured: Boolean(product.featured), tracked: Boolean(product.tracked), available: Number(product.available) }));
 }

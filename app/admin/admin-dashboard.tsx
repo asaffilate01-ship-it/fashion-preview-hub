@@ -11,6 +11,8 @@ import { AlertTriangle, Banknote, Boxes, CircleDollarSign, FileCheck2, Factory, 
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import type { AdminIdentity } from "@/lib/admin-auth";
+import type { AdminSection } from "@/lib/staff-permissions";
 import type { CommerceOrder, CommerceOverview, CommerceProduct, CommerceQuestion } from "@/lib/commerce-types";
 
 const chartConfig = { revenue: { label: "Revenue", color: "#6e1f2d" } } satisfies ChartConfig;
@@ -24,12 +26,24 @@ function Status({ value }: { value: string }) {
   return <span className={`admin-status status-${value.replace(/_/g, "-")}`}>{value.replace(/_/g, " ")}</span>;
 }
 
-export default function AdminDashboard({ user }: { user: { email: string; displayName: string } }) {
+const navigation = {
+  overview: { label: "Overview", title: "Commerce overview", icon: LayoutDashboard },
+  products: { label: "Products", title: "Products and pricing", icon: Package },
+  orders: { label: "Orders", title: "Orders and fulfilment", icon: ShoppingBag },
+  inventory: { label: "Inventory", title: "Inventory and availability", icon: Boxes },
+  questions: { label: "Inbox", title: "Customer and trade enquiries", icon: MessageSquare },
+  proofs: { label: "Pro proofs", title: "Pro proofs", icon: FileCheck2 },
+  production: { label: "Production", title: "Production plans", icon: Factory },
+  pricing: { label: "Trade pricing", title: "Trade pricing", icon: Calculator },
+  handovers: { label: "Handovers", title: "Quote handovers", icon: ClipboardCheck },
+} satisfies Record<AdminSection, { label: string; title: string; icon: typeof Package }>;
+
+export default function AdminDashboard({ user }: { user: AdminIdentity }) {
   const [data, setData] = useState<CommerceOverview | null>(null);
   const [busy, setBusy] = useState(true);
   const [message, setMessage] = useState("");
   const [productEditor, setProductEditor] = useState<CommerceProduct | null>(null);
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState<AdminSection>(user.sections[0]);
   const [inboxFilter, setInboxFilter] = useState<"all" | "quotes">("all");
 
   const load = useCallback(async () => {
@@ -58,10 +72,12 @@ export default function AdminDashboard({ user }: { user: { email: string; displa
       const response = await fetch("/api/admin/commerce", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const body = await response.json();
       if (!response.ok) throw new Error(body.message || "The change could not be saved.");
-      setMessage(success);
       await load();
+      setMessage((current) => current || success);
+      return true;
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "The change could not be saved.");
+      return false;
     }
   };
 
@@ -72,19 +88,25 @@ export default function AdminDashboard({ user }: { user: { email: string; displa
       <Link href="/" className="admin-brand" aria-label="KALËTHON storefront"><span>K</span><b>KALËTHON</b></Link>
       <div className="admin-sidebar-copy"><small>Commerce operating system</small><strong>Control room</strong></div>
       <nav aria-label="Administration sections">
-        <button type="button" className={tab === "overview" ? "is-active" : ""} onClick={() => setTab("overview")}><LayoutDashboard />Overview</button><button type="button" className={tab === "products" ? "is-active" : ""} onClick={() => setTab("products")}><Package />Products</button><button type="button" className={tab === "orders" ? "is-active" : ""} onClick={() => setTab("orders")}><ShoppingBag />Orders</button><button type="button" className={tab === "inventory" ? "is-active" : ""} onClick={() => setTab("inventory")}><Boxes />Inventory</button><button type="button" className={tab === "questions" ? "is-active" : ""} onClick={() => setTab("questions")}><MessageSquare />Questions</button><button type="button" className={tab === "proofs" ? "is-active" : ""} onClick={() => setTab("proofs")}><FileCheck2 />Pro proofs</button><button type="button" className={tab === "production" ? "is-active" : ""} onClick={() => setTab("production")}><Factory />Production plans</button><button type="button" className={tab === "pricing" ? "is-active" : ""} onClick={() => setTab("pricing")}><Calculator />Trade pricing</button><button type="button" className={tab === "handovers" ? "is-active" : ""} onClick={() => setTab("handovers")}><ClipboardCheck />Quote handovers</button>
+        {user.sections.map((section) => {
+          const { icon: Icon, label } = navigation[section];
+          return <button key={section} type="button" aria-current={tab === section ? "page" : undefined} className={tab === section ? "is-active" : ""} onClick={() => setTab(section)}><Icon />{label}</button>;
+        })}
       </nav>
       <div className="admin-user"><span>{user.displayName.slice(0, 1).toUpperCase()}</span><div><b>{user.displayName}</b><small>{user.email}</small></div></div>
       <a className="admin-signout" href="/signout-with-chatgpt?return_to=/"><LogOut />Sign out</a>
     </aside>
 
     <section className="admin-workspace">
-      <header className="admin-topbar"><div><p>KALËTHON operations</p><h1>{tab === "overview" ? "Commerce overview" : tab === "inventory" ? "Inventory and availability" : `${tab.slice(0, 1).toUpperCase()}${tab.slice(1)}`}</h1></div><div><Link href="/" target="_blank">View store ↗</Link><button type="button" onClick={() => void load()} disabled={busy}><RefreshCw />Refresh</button></div></header>
+      <header className="admin-topbar"><div><p>KALËTHON operations</p><h1>{navigation[tab].title}</h1></div><div><Link href="/" target="_blank">View store ↗</Link><button type="button" onClick={() => void load()} disabled={busy}><RefreshCw />Refresh</button></div></header>
       {message && <p className="admin-message" role="status">{message}</p>}
       {busy && !data ? <div className="admin-loading">Loading product, order and stock data…</div> : null}
-      {data ? <Tabs value={tab} onValueChange={setTab} className="admin-tabs">
+      {data ? <Tabs value={tab} onValueChange={(value) => { const section = user.sections.find((key) => key === value); if (section) setTab(section); }} className="admin-tabs">
         <TabsList className="admin-mobile-tabs" variant="line">
-          <TabsTrigger value="overview"><LayoutDashboard />Overview</TabsTrigger><TabsTrigger value="products"><Package />Products</TabsTrigger><TabsTrigger value="orders"><ShoppingBag />Orders</TabsTrigger><TabsTrigger value="inventory"><Boxes />Stock</TabsTrigger><TabsTrigger value="questions"><MessageSquare />Inbox</TabsTrigger><TabsTrigger value="proofs"><FileCheck2 />Proofs</TabsTrigger><TabsTrigger value="production"><Factory />Production</TabsTrigger><TabsTrigger value="pricing"><Calculator />Pricing</TabsTrigger><TabsTrigger value="handovers"><ClipboardCheck />Intake</TabsTrigger>
+          {user.sections.map((section) => {
+            const { icon: Icon, label } = navigation[section];
+            return <TabsTrigger value={section} key={section}><Icon />{label}</TabsTrigger>;
+          })}
         </TabsList>
 
         <TabsContent value="overview" id="overview">
@@ -111,7 +133,7 @@ export default function AdminDashboard({ user }: { user: { email: string; displa
           <section className="admin-panel"><div className="admin-panel-heading"><div><small>Catalogue</small><h2>Products and pricing</h2></div><button type="button" onClick={() => setProductEditor({ ...emptyProduct })}><Plus />Add product</button></div>
             <Table className="admin-table"><TableHeader><TableRow><TableHead>Product</TableHead><TableHead>SKU</TableHead><TableHead>Category</TableHead><TableHead>Price</TableHead><TableHead>Cost</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader><TableBody>{data.products.map((product) => <TableRow key={product.id}><TableCell><b>{product.name}</b><small>{product.productType}</small></TableCell><TableCell>{product.sku}</TableCell><TableCell>{product.category}</TableCell><TableCell>{money(product.price)}</TableCell><TableCell>{money(product.cost)}</TableCell><TableCell><Status value={product.active ? "active" : "archived"} /></TableCell><TableCell><button type="button" className="admin-table-action" onClick={() => setProductEditor({ ...product })}>Edit</button></TableCell></TableRow>)}</TableBody></Table>
           </section>
-          {productEditor && <ProductEditor product={productEditor} setProduct={setProductEditor} close={() => setProductEditor(null)} save={async () => { await mutate({ action: "save_product", product: productEditor }, "Product saved."); setProductEditor(null); }} archive={productEditor.id ? async () => { await mutate({ action: "archive_product", id: productEditor.id }, "Product archived."); setProductEditor(null); } : undefined} />}
+          {productEditor && <ProductEditor product={productEditor} setProduct={setProductEditor} close={() => setProductEditor(null)} save={async () => { if (await mutate({ action: "save_product", product: productEditor }, "Product saved.")) setProductEditor(null); }} archive={productEditor.id ? async () => { if (await mutate({ action: "archive_product", id: productEditor.id }, "Product archived.")) setProductEditor(null); } : undefined} />}
         </TabsContent>
 
         <TabsContent value="orders" id="orders"><section className="admin-panel"><div className="admin-panel-heading"><div><small>Sales</small><h2>Orders and fulfilment</h2></div><b>{data.orders.length} orders</b></div><OrdersTable orders={data.orders} mutate={mutate} /></section></TabsContent>
@@ -149,15 +171,15 @@ export default function AdminDashboard({ user }: { user: { email: string; displa
   </main>;
 }
 
-function OrdersTable({ orders, mutate, compact = false }: { orders: CommerceOrder[]; mutate: (payload: Record<string, unknown>, success: string) => Promise<void>; compact?: boolean }) {
+function OrdersTable({ orders, mutate, compact = false }: { orders: CommerceOrder[]; mutate: (payload: Record<string, unknown>, success: string) => Promise<unknown>; compact?: boolean }) {
   return <Table className="admin-table"><TableHeader><TableRow><TableHead>Order</TableHead><TableHead>Customer</TableHead><TableHead>Total</TableHead><TableHead>Payment</TableHead><TableHead>Order status</TableHead><TableHead>Fulfilment</TableHead><TableHead>Date</TableHead></TableRow></TableHeader><TableBody>{orders.map((order) => <TableRow key={order.id}><TableCell><b>{order.orderNumber}</b></TableCell><TableCell><b>{order.customerName || "Customer"}</b><small>{order.customerEmail}</small></TableCell><TableCell>{money(order.total, order.currency.toUpperCase())}</TableCell><TableCell><Status value={order.paymentStatus} /></TableCell><TableCell>{compact ? <Status value={order.status} /> : <select value={order.status} onChange={(event) => void mutate({ action: "update_order", id: order.id, status: event.target.value, fulfilmentStatus: order.fulfilmentStatus }, "Order status updated.")}>{["new","confirmed","in_production","completed","cancelled","refunded"].map((value) => <option value={value} key={value}>{value.replace(/_/g," ")}</option>)}</select>}</TableCell><TableCell>{compact ? <Status value={order.fulfilmentStatus} /> : <select value={order.fulfilmentStatus} onChange={(event) => void mutate({ action: "update_order", id: order.id, status: order.status, fulfilmentStatus: event.target.value }, "Fulfilment status updated.")}>{["unfulfilled","processing","packed","shipped","delivered","returned"].map((value) => <option value={value} key={value}>{value}</option>)}</select>}</TableCell><TableCell>{new Date(order.createdAt).toLocaleDateString("en-GB")}</TableCell></TableRow>)}{orders.length === 0 && <TableRow><TableCell colSpan={7}>Paid Stripe orders will appear here automatically.</TableCell></TableRow>}</TableBody></Table>;
 }
 
-function QuestionRow({ question, mutate }: { question: CommerceQuestion; mutate: (payload: Record<string, unknown>, success: string) => Promise<void> }) {
+function QuestionRow({ question, mutate }: { question: CommerceQuestion; mutate: (payload: Record<string, unknown>, success: string) => Promise<unknown> }) {
   return <TableRow><TableCell><b>{question.customerName}</b><small><a href={`mailto:${question.customerEmail}?subject=${encodeURIComponent(`Re: ${question.subject}`)}`}>{question.customerEmail}</a>{question.orderNumber ? ` · ${question.orderNumber}` : ""}</small></TableCell><TableCell className="admin-question-copy"><b>{question.subject}</b><small>{question.message}</small></TableCell><TableCell><select value={question.priority} onChange={(event) => void mutate({ action: "update_question", id: question.id, priority: event.target.value, status: question.status }, "Question updated.")}>{["low","normal","high","urgent"].map((value) => <option value={value} key={value}>{value}</option>)}</select></TableCell><TableCell><select value={question.status} onChange={(event) => void mutate({ action: "update_question", id: question.id, priority: question.priority, status: event.target.value }, "Question updated.")}>{["open","waiting","closed"].map((value) => <option value={value} key={value}>{value}</option>)}</select></TableCell><TableCell>{new Date(question.createdAt).toLocaleDateString("en-GB")}</TableCell></TableRow>;
 }
 
-function ProductEditor({ product, setProduct, close, save, archive }: { product: CommerceProduct; setProduct: (value: CommerceProduct) => void; close: () => void; save: () => Promise<void>; archive?: () => Promise<void> }) {
+function ProductEditor({ product, setProduct, close, save, archive }: { product: CommerceProduct; setProduct: (value: CommerceProduct) => void; close: () => void; save: () => Promise<void>; archive?: () => Promise<unknown> }) {
   const field = (key: keyof CommerceProduct, value: unknown) => setProduct({ ...product, [key]: value });
   return <section className="admin-product-editor" aria-label="Product editor"><div className="admin-editor-heading"><div><small>{product.id ? "Edit product" : "New product"}</small><h2>{product.name || "Untitled garment"}</h2></div><button type="button" onClick={close}>Close</button></div><div className="admin-editor-grid">
     <label>Product name<input value={product.name} onChange={(e) => field("name", e.target.value)} /></label><label>SKU<input value={product.sku} onChange={(e) => field("sku", e.target.value)} /></label><label>Slug<input value={product.slug} onChange={(e) => field("slug", e.target.value)} placeholder="Created from the name" /></label><label>Category<select value={product.category} onChange={(e) => field("category", e.target.value)}>{["Polos","Tops","Layers","Bottoms","Sets","Accessories"].map((item) => <option key={item}>{item}</option>)}</select></label><label>Product type<input value={product.productType} onChange={(e) => field("productType", e.target.value)} /></label><label>Image path<input value={product.image} onChange={(e) => field("image", e.target.value)} /></label><label>Price (£)<input type="number" min="0" step="1" value={product.price / 100} onChange={(e) => field("price", Math.round(Number(e.target.value) * 100))} /></label><label>Cost (£)<input type="number" min="0" step="1" value={product.cost / 100} onChange={(e) => field("cost", Math.round(Number(e.target.value) * 100))} /></label><label className="is-wide">Description<textarea value={product.description} onChange={(e) => field("description", e.target.value)} /></label><label className="admin-check"><input type="checkbox" checked={product.active} onChange={(e) => field("active", e.target.checked)} />Available on storefront</label><label className="admin-check"><input type="checkbox" checked={product.featured} onChange={(e) => field("featured", e.target.checked)} />Featured product</label><label className="admin-check"><input type="checkbox" checked={product.trackInventory} onChange={(e) => field("trackInventory", e.target.checked)} />Track inventory</label>

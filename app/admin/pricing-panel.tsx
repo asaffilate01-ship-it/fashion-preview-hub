@@ -47,7 +47,7 @@ export default function PricingPanel({ questions }: { questions: CommerceQuestio
   const input = useMemo(() => ({
     quoteQuestionId, lines, shippingPence, discountBps, taxRateBps,
     validUntil, notes, costReviewed, taxReviewed,
-  }), [quoteQuestionId, lines, shippingPence, discountBps, taxRateBps, validUntil, notes, costReviewed]);
+  }), [quoteQuestionId, lines, shippingPence, discountBps, taxRateBps, validUntil, notes, costReviewed, taxReviewed]);
 
   const totals = useMemo(() => {
     try { return calculateTradePrice(input); } catch { return null; }

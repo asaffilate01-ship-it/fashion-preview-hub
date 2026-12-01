@@ -16,7 +16,7 @@ export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const admin = await getAdminIdentity();
+  const admin = await getAdminIdentity("handovers");
   if (!admin) {
     return NextResponse.json({ message: "Administrator access is required." }, {
       status: 401, headers: privateHeaders,

@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { staffSections, adminSections } from "../lib/staff-permissions.ts";
+
+test("staff assignments are exact, cumulative and closed by default", () => {
+  const roles = { ADMIN_EMAILS: "owner@example.test", FULFILMENT_EMAILS: "worker@example.test", PRODUCTION_EMAILS: " Worker@Example.test " };
+  assert.deepEqual(staffSections("worker@example.test", roles), ["orders", "production"]);
+  assert.deepEqual(staffSections("otherworker@example.test", roles), []);
+  assert.deepEqual(staffSections("owner@example.test", {}), []);
+  assert.deepEqual(staffSections("owner@example.test", roles), adminSections);
+});
+
+async function invoke(path, body, headers = {}) {
+  const { default: worker } = await import("../dist/server/index.js");
+  return worker.fetch(new Request("http://localhost" + path, {
+    method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...headers },
+    body: JSON.stringify(body),
+  }), {}, { waitUntil() {}, passThroughOnException() {} });
+}
+
+test("fulfilment staff cannot mutate products or access private worksheet routes", async () => {
+  process.env.FULFILMENT_EMAILS = "fulfilment@example.test";
+  try {
+    const headers = { "oai-authenticated-user-email": process.env.FULFILMENT_EMAILS };
+    assert.equal((await invoke("/api/admin/commerce", { action: "save_product" }, headers)).status, 403);
+    assert.equal((await invoke("/api/admin/handovers", {}, headers)).status, 401);
+  } finally {
+    delete process.env.FULFILMENT_EMAILS;
+  }
+});
+
+test("MCP clients can negotiate, discover the catalogue and see a real data outage", async () => {
+  const call = async (method, params) => (await invoke("/api/mcp", { jsonrpc: "2.0", id: 1, method, params })).json();
+  const init = await call("initialize", { protocolVersion: "2025-06-18", clientInfo: { name: "test", version: "1" }, capabilities: {} });
+  assert.equal(init.result.serverInfo.name, "kalethon-catalogue");
+  const list = await call("tools/list", {});
+  assert.deepEqual(list.result.tools.map((tool) => tool.name), ["search_catalogue"]);
+  const result = await call("tools/call", { name: "search_catalogue", arguments: { query: "polo" } });
+  assert.equal(result.result.isError, true);
+  assert.match(result.result.content[0].text, /unavailable/);
+});

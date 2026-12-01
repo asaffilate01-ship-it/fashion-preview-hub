@@ -17,7 +17,7 @@ export default async function InvoicePreparationPage({
   params,
 }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  await requireAdminPage("/admin");
+  await requireAdminPage("/admin", "handovers");
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) notFound();
   return (
     <main className={styles.screen}>

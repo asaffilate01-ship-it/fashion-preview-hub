@@ -29,3 +29,22 @@
 ## Launch gate
 
 Do not announce the store as open until steps 1–11 have been exercised against production. A successful build proves the source compiles; it does not prove payments, email, database persistence, stock control or virtual try-on credentials.
+
+### Staff access
+
+On Sites, the default identity provider is `sites`. On an origin protected by Cloudflare Access, set `ADMIN_IDENTITY_PROVIDER=cloudflare-access` before upgrading. Only the configured provider’s identity header is accepted.
+
+Configure comma-separated, exact email addresses on the server. Staff assigned multiple roles receive the combined sections. The dashboard and admin APIs use the identity supplied by the hosting gateway. Restrict origin access to that gateway and configure it to remove caller-supplied identity headers before setting the verified identity.
+
+| Variable | Dashboard access |
+| --- | --- |
+| ADMIN_EMAILS | All sections including sales and profit |
+| MERCHANDISING_EMAILS | Products, product costs, pricing and stock |
+| FULFILMENT_EMAILS | Orders and fulfilment status |
+| CUSTOMER_SERVICE_EMAILS | Customer and trade enquiry inbox |
+| PRODUCTION_EMAILS | Production planning |
+| TRADE_EMAILS | Enquiry inbox, proofs, trade pricing and handover worksheets |
+
+### Catalogue access for AI clients
+
+Connect a Streamable HTTP MCP client to `/api/mcp` on the deployed store. The public `search_catalogue` tool accepts a search query and optional result limit (1–20). It returns current published prices in GBP minor units and product-level availability from the same D1 catalogue used by the storefront. It exposes no order or staff operations. Verify a known SKU and price after binding D1. No model-provider key is needed for this endpoint.
