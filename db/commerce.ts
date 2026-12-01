@@ -132,7 +132,7 @@ export async function adjustCommerceInventory(inventoryId: string, quantity: num
       WHERE id = ? AND EXISTS (SELECT 1 FROM commerce_inventory_movements WHERE id = ?)
     `).bind(quantity, now, inventoryId, movementId),
   ]);
-  if (!movement.meta.changes) throw new Error("Stock could not be adjusted. Refresh inventory and check the available quantity.");
+  if (!movement.meta?.changes) throw new Error("Stock could not be adjusted. Refresh inventory and check the available quantity.");
 }
 
 export async function updateCommerceOrder(id: string, status: string, fulfilmentStatus: string) {
