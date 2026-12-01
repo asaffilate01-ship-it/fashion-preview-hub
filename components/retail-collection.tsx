@@ -1,5 +1,6 @@
 "use client";
 
+import { studioProductId } from "@/lib/featured-products";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useBag } from "@/components/bag-provider";
@@ -322,7 +323,7 @@ export default function RetailCollection() {
               </div>
               <div className="retail-product-actions">
                 <button type="button" aria-expanded={isOpen} disabled={!canPurchase} onClick={() => setActiveProduct(isOpen ? null : product.sku)}>{!catalogueReady ? "Checking availability…" : !optionPublished ? "Colourway coming soon" : !canPurchase ? "Out of stock" : "Choose size"}</button>
-                <Link href={`/try-on?product=${encodeURIComponent(product.id)}&colour=${encodeURIComponent(selectedColourway.colour)}`}>Virtual try-on <span aria-hidden="true">↗</span></Link>
+                <Link href={`/try-on?product=${encodeURIComponent(studioProductId(product.sku, product.id))}&colour=${encodeURIComponent(selectedColourway.colour)}`}>Virtual try-on <span aria-hidden="true">↗</span></Link>
               </div>
               {isOpen && <div className="retail-quick-add">
                 <div><b>Choose size</b><Link href="/measurements">Size guide</Link></div>

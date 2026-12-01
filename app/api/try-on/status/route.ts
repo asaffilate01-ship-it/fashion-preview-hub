@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { rateLimitResponse } from "@/lib/rate-limit";
 
+import { verifyPreviewAccess } from "@/lib/try-on-access";
+
 const PREDICTION_ID = /^[a-z0-9-]{20,100}$/i;
 
 export async function GET(request: Request) {
@@ -18,6 +20,10 @@ export async function GET(request: Request) {
   const id = new URL(request.url).searchParams.get("id") || "";
   if (!PREDICTION_ID.test(id)) {
     return NextResponse.json({ message: "The preview reference was not valid." }, { status: 400 });
+  }
+
+  if (!await verifyPreviewAccess(id, apiKey, request.headers.get("authorization"))) {
+    return NextResponse.json({ message: "This preview link is invalid or has expired." }, { status: 403, headers: { "Cache-Control": "private, no-store" } });
   }
 
   try {

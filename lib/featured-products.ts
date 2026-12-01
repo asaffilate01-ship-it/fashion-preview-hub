@@ -51,3 +51,13 @@ export function getFeaturedColourways(product: FeaturedProduct): FeaturedProduct
   const prefix = prefixes.find((value) => product.slug.startsWith(value));
   return prefix ? featuredProducts.filter((item) => item.slug.startsWith(prefix)) : [product];
 }
+
+export function productSizeGuide(product: FeaturedProduct) {
+  if (product.sizes[0]?.startsWith("UK ")) return "/measurements#womens-bottoms";
+  if (product.sizes.some((size) => /^\d+R$/.test(size))) return "/measurements#mens-trousers";
+  return "/measurements#unisex-tops";
+}
+
+export function studioProductId(slug: string, productId: string) {
+  return slug === "club-hoodie-bone" ? "club-pullover" : productId;
+}

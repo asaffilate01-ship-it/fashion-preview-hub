@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
 import { getPublishedCatalogue } from "@/db/commerce";
-import { featuredProducts } from "@/lib/featured-products";
+import { featuredProducts, productSizeGuide } from "@/lib/featured-products";
 import { rateLimitResponse } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ export async function POST(request: Request) {
 
   const server = new McpServer({ name: "kalethon-catalogue", version: "1.0.0" });
   server.registerTool("search_catalogue", {
-    description: "Search published KALËTHON merchandise by name, SKU, colour or material. Availability applies to the whole product. Confirm the selected size at checkout.",
+    description: "Search published KALËTHON merchandise by name, SKU, colour or material. Availability applies to the whole product. Listed sizes describe the design. Stock is pooled across sizes.",
     inputSchema: { query: z.string().trim().min(1).max(100), limit: z.number().int().min(1).max(20).default(8) },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   }, async ({ query, limit }) => {
@@ -33,6 +33,8 @@ export async function POST(request: Request) {
         return {
           name: product.name, sku: product.sku, currency: "GBP", priceMinorUnits: product.price,
           availability: product.tracked ? (product.available > 0 ? "in_stock" : "out_of_stock") : "untracked",
+          designSizes: piece?.sizes,
+          sizeGuideUrl: piece ? new URL(productSizeGuide(piece), "https://kalethon.com").href : undefined,
           productUrl: piece ? `https://kalethon.com/products/${piece.slug}` : undefined,
         };
       });
