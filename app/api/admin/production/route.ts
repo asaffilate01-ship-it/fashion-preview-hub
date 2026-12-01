@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 const noStore = { "Cache-Control": "no-store" };
 
 export async function GET() {
-  if (!(await getAdminIdentity())) {
+  if (!(await getAdminIdentity("production"))) {
     return NextResponse.json({ message: "Administrator access is required." }, { status: 401, headers: noStore });
   }
   try {
@@ -18,7 +18,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const admin = await getAdminIdentity();
+  const admin = await getAdminIdentity("production");
   if (!admin) {
     return NextResponse.json({ message: "Administrator access is required." }, { status: 401, headers: noStore });
   }

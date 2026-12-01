@@ -12,5 +12,7 @@ export const metadata: Metadata = {
 
 export default async function AdminPage() {
   const user = await requireAdminPage("/admin");
-  return <AdminDashboard user={user} />;
+  const signOutPath = process.env.ADMIN_IDENTITY_PROVIDER === "cloudflare-access"
+    ? "/cdn-cgi/access/logout" : "/signout-with-chatgpt?return_to=/";
+  return <AdminDashboard user={user} signOutPath={signOutPath} />;
 }

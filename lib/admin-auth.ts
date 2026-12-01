@@ -1,28 +1,33 @@
 import { headers } from "next/headers";
-import { chatGPTSignInPath, requireChatGPTUser } from "@/app/chatgpt-auth";
+import { chatGPTSignInPath } from "@/app/chatgpt-auth";
 import { redirect } from "next/navigation";
+import { staffSections, type AdminSection } from "./staff-permissions";
 
-export type AdminIdentity = { email: string; displayName: string };
+export type AdminIdentity = { email: string; displayName: string; sections: AdminSection[] };
 
-function allowed(email: string) {
-  const configured = (process.env.ADMIN_EMAILS || "").split(",").map((item) => item.trim().toLowerCase()).filter(Boolean);
-  return configured.includes(email.toLowerCase());
-}
-
-export async function getAdminIdentity(): Promise<AdminIdentity | null> {
+async function gatewayEmail() {
+  const provider = process.env.ADMIN_IDENTITY_PROVIDER || "sites";
+  if (provider !== "cloudflare-access" && provider !== "sites") return null;
   const requestHeaders = await headers();
-  const email = requestHeaders.get("cf-access-authenticated-user-email") ?? requestHeaders.get("oai-authenticated-user-email");
-  if (!email || !allowed(email)) return null;
-  return { email, displayName: email.split("@")[0] || "Administrator" };
+  return requestHeaders.get(provider === "cloudflare-access" ? "cf-access-authenticated-user-email" : "oai-authenticated-user-email");
 }
 
-export async function requireAdminPage(returnTo = "/admin") {
-  const platformIdentity = await getAdminIdentity();
-  if (platformIdentity) return platformIdentity;
+export async function getAdminIdentity(required?: AdminSection): Promise<AdminIdentity | null> {
+  const email = await gatewayEmail();
+  if (!email) return null;
+  const sections = staffSections(email, process.env);
+  if (!sections.length || (required && !sections.includes(required))) return null;
+  return { email, displayName: email.split("@")[0], sections };
+}
 
-  const user = await requireChatGPTUser(returnTo);
-  if (!allowed(user.email)) redirect("/");
-  return { email: user.email, displayName: user.displayName };
+export async function requireAdminPage(returnTo = "/admin", required?: AdminSection) {
+  const identity = await getAdminIdentity();
+  if (!identity) {
+    if (await gatewayEmail()) redirect("/");
+    redirect(chatGPTSignInPath(returnTo));
+  }
+  if (required && !identity.sections.includes(required)) redirect("/admin");
+  return identity;
 }
 
 export function adminSignInPath() {

@@ -108,7 +108,7 @@ test("mobile and desktop interface includes snapshots without factory dispatch",
   const admin = read("app/admin/admin-dashboard.tsx");
   const panel = read("app/admin/handover-panel.tsx");
   const css = read("app/admin/handover-panel.module.css");
-  assert.match(admin, /TabsTrigger value="handovers"/);
+  assert.match(admin, /TabsContent value="handovers"/);
   assert.match(admin, /<HandoverPanel/);
   assert.match(panel, /Create internal intake draft/);
   assert.match(panel, /No invoice or payment has been requested/);

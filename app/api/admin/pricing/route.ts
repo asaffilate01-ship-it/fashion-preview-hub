@@ -10,7 +10,7 @@ const noStore = { "Cache-Control": "no-store" };
 const MAX_BODY_BYTES = 8_000;
 
 export async function GET() {
-  if (!(await getAdminIdentity())) {
+  if (!(await getAdminIdentity("pricing"))) {
     return NextResponse.json({ message: "Administrator access is required." }, { status: 401, headers: noStore });
   }
   try {
@@ -22,7 +22,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const admin = await getAdminIdentity();
+  const admin = await getAdminIdentity("pricing");
   if (!admin) {
     return NextResponse.json({ message: "Administrator access is required." }, { status: 401, headers: noStore });
   }
