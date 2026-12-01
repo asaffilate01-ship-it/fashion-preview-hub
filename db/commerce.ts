@@ -1,6 +1,6 @@
 import type { AdminSection } from "@/lib/staff-permissions";
 import { ensureCommerceSchema } from "./bootstrap";
-import type { CommerceInventoryRow, CommerceOrder, CommerceOverview, CommerceProduct, CommerceQuestion, StorefrontProduct } from "@/lib/commerce-types";
+import type { CommerceInventoryRow, CommerceOrder, CommerceOverview, CommerceProduct, CommerceQuestion, StockMovement, StorefrontProduct } from "@/lib/commerce-types";
 
 const seedProducts = [
   ["court-polo-bone", "KAL-POLO-BONE", "court-polo-bone", "Court Polo", "Polos", "Sport-to-city polo", "/catalog/court-polo-k.webp", 8500, 3600],
@@ -46,13 +46,18 @@ export async function seedCommerceCatalogue() {
 export async function getCommerceOverview(sections: readonly AdminSection[]): Promise<CommerceOverview> {
   if (sections.includes("products") || sections.includes("inventory")) await seedCommerceCatalogue();
   const database = await db();
-  const [productsResult, inventoryResult, ordersResult, questionsResult, metrics, salesResult] = await Promise.all([
+  const [productsResult, inventoryResult, ordersResult, questionsResult, metrics, salesResult, movementResult] = await Promise.all([
     sections.includes("products") ? database.prepare("SELECT id, sku, slug, name, category, product_type AS productType, description, image, price, compare_at_price AS compareAtPrice, cost, active, featured, track_inventory AS trackInventory, created_at AS createdAt, updated_at AS updatedAt FROM commerce_products ORDER BY active DESC, category, name").all<CommerceProduct>() : null,
     sections.includes("inventory") ? database.prepare("SELECT i.id, i.product_id AS productId, p.name AS productName, i.sku, i.option_name AS optionName, i.size, i.colour, i.stock_on_hand AS stockOnHand, i.stock_reserved AS stockReserved, (i.stock_on_hand - i.stock_reserved) AS available, i.reorder_point AS reorderPoint, i.updated_at AS updatedAt FROM commerce_inventory i JOIN commerce_products p ON p.id = i.product_id ORDER BY available ASC, p.name").all<CommerceInventoryRow>() : null,
     sections.includes("orders") ? database.prepare("SELECT id, order_number AS orderNumber, stripe_session_id AS stripeSessionId, status, payment_status AS paymentStatus, fulfilment_status AS fulfilmentStatus, customer_name AS customerName, customer_email AS customerEmail, currency, subtotal, shipping, tax, total, created_at AS createdAt, updated_at AS updatedAt FROM commerce_orders ORDER BY created_at DESC LIMIT 100").all<CommerceOrder>() : null,
     sections.includes("questions") ? database.prepare("SELECT id, customer_name AS customerName, customer_email AS customerEmail, order_number AS orderNumber, subject, message, status, priority, created_at AS createdAt, updated_at AS updatedAt FROM commerce_questions ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END, created_at DESC LIMIT 100").all<CommerceQuestion>() : null,
     sections.includes("overview") ? database.prepare("SELECT COALESCE(SUM(CASE WHEN created_at >= datetime('now','-30 days') AND payment_status = 'paid' THEN total ELSE 0 END),0) AS revenue30, SUM(CASE WHEN created_at >= datetime('now','-30 days') AND payment_status = 'paid' THEN 1 ELSE 0 END) AS orders30, SUM(CASE WHEN status NOT IN ('completed','cancelled') THEN 1 ELSE 0 END) AS openOrders FROM commerce_orders").first<{ revenue30: number; orders30: number; openOrders: number }>() : null,
     sections.includes("overview") ? database.prepare("SELECT substr(created_at,1,10) AS date, SUM(total) AS revenue, COUNT(*) AS orders FROM commerce_orders WHERE created_at >= datetime('now','-30 days') AND payment_status = 'paid' GROUP BY substr(created_at,1,10) ORDER BY date").all<{ date: string; revenue: number; orders: number }>() : null,
+    sections.includes("inventory") ? database.prepare(`
+      SELECT m.id, i.sku, m.quantity, m.movement_type AS movementType, m.note, m.created_at AS createdAt
+      FROM commerce_inventory_movements m JOIN commerce_inventory i ON i.id = m.inventory_id
+      ORDER BY m.created_at DESC, m.rowid DESC LIMIT 50
+    `).all<StockMovement>() : null,
   ]);
   const products = rows(productsResult).map((item) => ({ ...item, active: Boolean(item.active), featured: Boolean(item.featured), trackInventory: Boolean(item.trackInventory) }));
   const inventory = rows(inventoryResult);
@@ -74,7 +79,7 @@ export async function getCommerceOverview(sections: readonly AdminSection[]): Pr
       lowStock: inventory.filter((item) => item.available > 0 && item.available <= item.reorderPoint).length,
       outOfStock: inventory.filter((item) => item.available <= 0).length,
     },
-    sales: rows(salesResult), products, inventory, orders, questions,
+    movements: rows(movementResult), sales: rows(salesResult), products, inventory, orders, questions,
   };
 }
 
@@ -115,10 +120,19 @@ export async function adjustCommerceInventory(inventoryId: string, quantity: num
   if (!Number.isInteger(quantity) || quantity === 0 || Math.abs(quantity) > 10000) throw new Error("Stock adjustment is not valid.");
   const database = await db();
   const now = new Date().toISOString();
-  await database.batch([
-    database.prepare("UPDATE commerce_inventory SET stock_on_hand = MAX(0, stock_on_hand + ?), updated_at = ? WHERE id = ?").bind(quantity, now, inventoryId),
-    database.prepare("INSERT INTO commerce_inventory_movements (id, inventory_id, movement_type, quantity, note, created_at) VALUES (?, ?, 'manual', ?, ?, ?)").bind(crypto.randomUUID(), inventoryId, quantity, note.slice(0, 300), now),
+  const movementId = crypto.randomUUID();
+  const [movement] = await database.batch([
+    database.prepare(`
+      INSERT INTO commerce_inventory_movements (id, inventory_id, movement_type, quantity, note, created_at)
+      SELECT ?, id, 'manual', ?, ?, ? FROM commerce_inventory
+      WHERE id = ? AND (? > 0 OR stock_on_hand + ? >= stock_reserved)
+    `).bind(movementId, quantity, note.slice(0, 300), now, inventoryId, quantity, quantity),
+    database.prepare(`
+      UPDATE commerce_inventory SET stock_on_hand = stock_on_hand + ?, updated_at = ?
+      WHERE id = ? AND EXISTS (SELECT 1 FROM commerce_inventory_movements WHERE id = ?)
+    `).bind(quantity, now, inventoryId, movementId),
   ]);
+  if (!movement.meta.changes) throw new Error("Stock could not be adjusted. Refresh inventory and check the available quantity.");
 }
 
 export async function updateCommerceOrder(id: string, status: string, fulfilmentStatus: string) {
@@ -161,8 +175,8 @@ type PaidSession = {
 
 export async function recordPaidStripeOrder(eventId: string, eventType: string, session: PaidSession) {
   const database = await db();
-  const seen = await database.prepare("SELECT id FROM commerce_webhook_events WHERE id = ?").bind(eventId).first<{ id: string }>();
-  if (seen) return;
+  const existingOrder = () => database.prepare("SELECT id FROM commerce_orders WHERE stripe_session_id = ?").bind(session.id).first<{ id: string }>();
+  if (await existingOrder()) return;
   const now = new Date().toISOString();
   const orderId = crypto.randomUUID();
   const orderNumber = `KAL-${now.slice(2, 10).replace(/-/g, "")}-${session.id.slice(-6).toUpperCase()}`;
@@ -177,9 +191,39 @@ export async function recordPaidStripeOrder(eventId: string, eventType: string, 
     const unitAmount = Number(item.price?.unit_amount ?? Math.round(total / Math.max(1, quantity)));
     const metadata = item.price?.product?.metadata ?? {};
     const sku = metadata.sku ?? "";
-    const product = sku ? await database.prepare("SELECT id FROM commerce_products WHERE sku = ?").bind(sku).first<{ id: string }>() : null;
-    statements.push(database.prepare("INSERT INTO commerce_order_items (id, order_id, product_id, sku, name, quantity, unit_amount, total_amount, specification) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(crypto.randomUUID(), orderId, product?.id ?? null, sku, item.price?.product?.name ?? item.description ?? "KALËTHON garment", quantity, unitAmount, total, metadata.specification ?? ""));
-    if (product?.id) statements.push(database.prepare("UPDATE commerce_inventory SET stock_on_hand = MAX(0, stock_on_hand - ?), updated_at = ? WHERE product_id = ?").bind(quantity, now, product.id));
+    const product = sku ? await database.prepare("SELECT id, track_inventory AS tracked FROM commerce_products WHERE sku = ?").bind(sku).first<{ id: string; tracked: number }>() : null;
+    const itemId = crypto.randomUUID();
+    statements.push(database.prepare("INSERT INTO commerce_order_items (id, order_id, product_id, sku, name, quantity, unit_amount, total_amount, specification) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(itemId, orderId, product?.id ?? null, sku, item.price?.product?.name ?? item.description ?? "KALËTHON garment", quantity, unitAmount, total, metadata.specification ?? ""));
+    if (product?.tracked) {
+      // The catalogue sells pooled stock. Allocate each paid unit once across available rows.
+      statements.push(
+        database.prepare(`
+          WITH stock AS (
+            SELECT id, stock_on_hand - stock_reserved AS available,
+              COALESCE(SUM(stock_on_hand - stock_reserved) OVER (
+                ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
+              ), 0) AS prior
+            FROM commerce_inventory WHERE product_id = ? AND stock_on_hand > stock_reserved
+          )
+          INSERT INTO commerce_inventory_movements (id, inventory_id, movement_type, quantity, reference, note, created_at)
+          SELECT ? || '/' || id, id, 'sale', -MIN(available, ? - prior), ?, ?, ?
+          FROM stock WHERE prior < ?
+        `).bind(product.id, itemId, quantity, itemId, orderNumber, now, quantity),
+        database.prepare(`
+          UPDATE commerce_inventory AS i SET stock_on_hand = stock_on_hand + (
+            SELECT quantity FROM commerce_inventory_movements WHERE id = ? || '/' || i.id
+          ), updated_at = ?
+          WHERE product_id = ? AND EXISTS (
+            SELECT 1 FROM commerce_inventory_movements WHERE id = ? || '/' || i.id
+          )
+        `).bind(itemId, now, product.id, itemId),
+      );
+    }
   }
-  await database.batch(statements);
+  try {
+    await database.batch(statements);
+  } catch (error) {
+    // A concurrent delivery may already have committed the entire session.
+    if (!(await existingOrder())) throw error;
+  }
 }

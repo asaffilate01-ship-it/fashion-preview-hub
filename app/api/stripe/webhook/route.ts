@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { recordPaidStripeOrder } from "@/db/commerce";
 
 type StripeLineItem = {
+  id?: string;
   description?: string;
   quantity?: number;
   amount_total?: number;
@@ -21,7 +22,7 @@ type StripeSession = {
   payment_status?: string;
   customer_details?: { email?: string; name?: string };
   shipping_details?: { name?: string; address?: Record<string, string | null> };
-  line_items?: { data?: StripeLineItem[] };
+  line_items?: { data?: StripeLineItem[]; has_more?: boolean };
 };
 
 type StripeEvent = {
@@ -48,7 +49,7 @@ async function verifyStripeSignature(payload: string, header: string, secret: st
   const values = header.split(",").map((part) => part.trim().split("=", 2));
   const timestamp = values.find(([key]) => key === "t")?.[1];
   const signatures = values.filter(([key]) => key === "v1").map(([, value]) => value);
-  if (!timestamp || signatures.length === 0 || Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false;
+  if (!timestamp || !/^\d+$/.test(timestamp) || signatures.length === 0 || Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false;
   const expected = await hmacHex(secret, `${timestamp}.${payload}`);
   return signatures.some((signature) => safeEqual(signature, expected));
 }
@@ -69,7 +70,25 @@ async function retrieveSession(sessionId: string, secretKey: string): Promise<St
     headers: { Authorization: `Bearer ${secretKey}` },
   });
   if (!response.ok) throw new Error("Unable to retrieve the paid Stripe session");
-  return response.json() as Promise<StripeSession>;
+  const session = await response.json() as StripeSession;
+  const items = session.line_items?.data ?? [];
+  let hasMore = session.line_items?.has_more ?? false;
+  while (hasMore || !items.length) {
+    const cursor = items.at(-1)?.id;
+    if (hasMore && !cursor) throw new Error("Missing Stripe line item cursor");
+    const pageQuery = new URLSearchParams({ limit: "100", "expand[]": "data.price.product" });
+    if (cursor) pageQuery.set("starting_after", cursor);
+    const page = await fetch(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}/line_items?${pageQuery}`, {
+      headers: { Authorization: `Bearer ${secretKey}` }, cache: "no-store",
+    });
+    if (!page.ok) throw new Error("Unable to retrieve Stripe line items");
+    const payload = await page.json() as { data: StripeLineItem[]; has_more: boolean };
+    if (!payload.data?.length || payload.data.at(-1)?.id === cursor) throw new Error("Incomplete Stripe line items");
+    items.push(...payload.data);
+    hasMore = payload.has_more;
+  }
+  session.line_items = { data: items };
+  return session;
 }
 
 async function sendEmail(to: string, subject: string, html: string, idempotencyKey: string) {
@@ -88,18 +107,18 @@ async function sendEmail(to: string, subject: string, html: string, idempotencyK
   if (!response.ok) throw new Error("Order email could not be sent");
 }
 
-async function notifyOrder(eventId: string, session: StripeSession) {
+async function notifyOrder(session: StripeSession) {
   const items = session.line_items?.data ?? [];
   const itemRows = items.map((item) => `<li><strong>${escapeHtml(item.description ?? "KALËTHON garment")}</strong> × ${item.quantity ?? 1} — ${formatMoney(item.amount_total, item.currency)}</li>`).join("");
   const customerName = escapeHtml(session.customer_details?.name ?? session.shipping_details?.name ?? "Customer");
   const orderTotal = formatMoney(session.amount_total, session.currency);
   const orderHtml = `<h1>New KALËTHON order</h1><p><strong>Stripe session:</strong> ${escapeHtml(session.id)}</p><p><strong>Customer:</strong> ${customerName}</p><p><strong>Email:</strong> ${escapeHtml(session.customer_details?.email ?? "Not supplied")}</p><ul>${itemRows}</ul><p><strong>Total paid:</strong> ${orderTotal}</p><p>Open Stripe to review the verified payment and delivery address before fulfilment.</p>`;
-  await sendEmail(process.env.ORDER_EMAIL_TO ?? "hello@kalethon.com", `New KALËTHON order · ${orderTotal}`, orderHtml, `kalethon/${eventId}/owner`);
+  await sendEmail(process.env.ORDER_EMAIL_TO ?? "hello@kalethon.com", `New KALËTHON order · ${orderTotal}`, orderHtml, `kalethon/${session.id}/owner`);
 
   const customerEmail = session.customer_details?.email;
   if (customerEmail) {
     const receiptHtml = `<h1>Thank you, ${customerName}.</h1><p>We have received your KALËTHON order and secure payment.</p><ul>${itemRows}</ul><p><strong>Total paid:</strong> ${orderTotal}</p><p>We will confirm production and delivery details from hello@kalethon.com.</p>`;
-    await sendEmail(customerEmail, "We have received your KALËTHON order", receiptHtml, `kalethon/${eventId}/customer`);
+    await sendEmail(customerEmail, "We have received your KALËTHON order", receiptHtml, `kalethon/${session.id}/customer`);
   }
 }
 
@@ -121,7 +140,7 @@ export async function POST(request: Request) {
     const session = await retrieveSession(sessionId, stripeSecret);
     if (session.payment_status === "paid") {
       await recordPaidStripeOrder(event.id, event.type, session);
-      await notifyOrder(event.id, session);
+      await notifyOrder(session);
     }
   }
   return NextResponse.json({ received: true });

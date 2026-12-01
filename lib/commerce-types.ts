@@ -68,7 +68,17 @@ export type CommerceQuestion = {
   updatedAt: string;
 };
 
+export type StockMovement = {
+  id: string;
+  sku: string;
+  quantity: number;
+  movementType: string;
+  note: string;
+  createdAt: string;
+};
+
 export type CommerceOverview = {
+  movements: StockMovement[];
   kpis: {
     revenue30: number;
     orders30: number;
