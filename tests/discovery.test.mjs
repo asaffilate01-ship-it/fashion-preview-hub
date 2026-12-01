@@ -16,7 +16,7 @@ test("all flagship departments have navigable routes", () => {
 test("search includes professional categories and links to real shop products", () => {
   const search = source("app/search/page.tsx");
   assert.ok(search.includes("kalethonDepartments"));
-  assert.ok(search.includes("productAnchors"));
+  assert.ok(search.includes("featuredProducts.filter"));
   assert.ok(search.includes("/products/"));
 });
 
@@ -32,4 +32,17 @@ test("leather assortment excludes shoes and clothing", () => {
   const leather = catalogue.split('slug: "leather"')[1]?.split('slug: "fight"')[0] ?? "";
   assert.ok(leather.includes("Leather weekender"));
   assert.ok(!/leather (?:jacket|shoes|sneakers|boots)/i.test(leather));
+});
+
+test("colour and garment terms lead directly to the matching finished piece", async () => {
+  const { default: worker } = await import("../dist/server/index.js");
+  const response = await worker.fetch(
+    new Request("http://localhost/search?q=sage+hoodie", { headers: { accept: "text/html" } }),
+    { ASSETS: { fetch: async () => new Response(null, { status: 404 }) } },
+    { waitUntil() {}, passThroughOnException() {} },
+  );
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /href="\/products\/poise-hoodie-sage"/);
+  assert.doesNotMatch(html, /href="\/products\/poise-hoodie-bone"/);
 });

@@ -33,14 +33,14 @@ export async function GET(request: Request) {
     const output = Array.isArray(data.output)
       ? data.output.filter((item: unknown) => typeof item === "string" && (/^data:image\/jpeg;base64,/i.test(item) || /^https:\/\//i.test(item))).slice(0, 1)
       : [];
-    const errorMessage = typeof data.error?.message === "string" ? data.error.message : undefined;
+    const errorMessage = data.error ? "The studio could not finish this preview. Please try again." : undefined;
 
     return NextResponse.json({
       id,
       status: typeof data.status === "string" ? data.status : "processing",
       output,
       message: errorMessage,
-    });
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch {
     return NextResponse.json({ message: "The virtual studio could not be reached." }, { status: 502 });
   }

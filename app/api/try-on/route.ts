@@ -65,10 +65,13 @@ export async function POST(request: Request) {
     });
 
     const data = await response.json().catch(() => ({}));
-    if (!response.ok || typeof data.id !== "string") {
-      return NextResponse.json({ message: safeMessage(response.status) }, { status: response.status || 502 });
+    if (!response.ok) {
+      return NextResponse.json({ message: safeMessage(response.status) }, { status: response.status });
     }
 
+    if (typeof data.id !== "string" || !data.id) {
+      return NextResponse.json({ message: safeMessage(502) }, { status: 502 });
+    }
     return NextResponse.json({ id: data.id });
   } catch {
     return NextResponse.json({ message: "The virtual studio could not read this request." }, { status: 400 });
