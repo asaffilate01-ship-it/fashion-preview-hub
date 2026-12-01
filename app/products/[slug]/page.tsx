@@ -24,5 +24,5 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const { slug } = await params;
   const product = getFeaturedProduct(slug);
   if (!product) notFound();
-  return <main style={{ minHeight: "100vh", background: "#f7f5f0" }}><SiteNavigation/><ProductDetailClient product={product}/></main>;
+  return <main style={{ minHeight: "100vh", background: "#f7f5f0" }}><SiteNavigation/><ProductDetailClient key={product.sku} product={product}/></main>;
 }

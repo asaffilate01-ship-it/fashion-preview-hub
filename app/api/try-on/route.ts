@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { rateLimitResponse } from "@/lib/rate-limit";
 
-const PRODUCT_IDS = new Set(["court-polo", "custom-polo", "form-tee", "performance-tank", "poise-hoodie", "club-zip-hoodie", "track-jacket", "motion-jogger", "club-tracksuit", "court-short", "court-skirt"]);
+import { issuePreviewAccess } from "@/lib/try-on-access";
+import { tryOnProducts } from "@/lib/try-on-catalogue";
+
+const PRODUCT_IDS = new Set([...tryOnProducts.map((piece) => piece.id), "court-polo", "custom-polo", "form-tee", "performance-tank", "poise-hoodie", "club-zip-hoodie", "track-jacket", "motion-jogger", "club-tracksuit", "court-short", "court-skirt"]);
 const DATA_URI = /^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=\r\n]+$/i;
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
 
@@ -30,16 +33,21 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
-    const { productId, modelImage, productImage } = body ?? {};
+    const { productId, modelImage, colourKey } = body ?? {};
+    const piece = tryOnProducts.find((product) => product.id === productId);
+    const colour = piece?.colourways.find((option) => option.key === colourKey);
+    const imagePath = colour && (colour.image ?? piece?.image);
+    const productImage = imagePath ? new URL(imagePath, "https://kalethon.com").href : body?.productImage;
 
     if (
       !PRODUCT_IDS.has(productId) ||
+      (colourKey !== undefined && !imagePath) ||
       typeof modelImage !== "string" ||
       typeof productImage !== "string" ||
       modelImage.length > 6_500_000 ||
       productImage.length > 1_500_000 ||
       !DATA_URI.test(modelImage) ||
-      !DATA_URI.test(productImage)
+      (!imagePath && !DATA_URI.test(productImage))
     ) {
       return NextResponse.json({ message: "The try-on request was not valid." }, { status: 400 });
     }
@@ -72,7 +80,7 @@ export async function POST(request: Request) {
     if (typeof data.id !== "string" || !data.id) {
       return NextResponse.json({ message: safeMessage(502) }, { status: 502 });
     }
-    return NextResponse.json({ id: data.id });
+    return NextResponse.json({ id: data.id, access: await issuePreviewAccess(data.id, apiKey) }, { headers: { "Cache-Control": "private, no-store" } });
   } catch {
     return NextResponse.json({ message: "The virtual studio could not read this request." }, { status: 400 });
   }

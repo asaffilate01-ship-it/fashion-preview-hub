@@ -59,7 +59,7 @@ test("keeps live colour layers off photographed people", async () => {
 
 test("ships fixed model photography for every people-based colourway", async () => {
   const retailSource = await readFile(path.join(root, "components/retail-collection.tsx"), "utf8");
-  const tryOnSource = await readFile(path.join(root, "app/try-on/try-on-client.tsx"), "utf8");
+  const tryOnSource = await readFile(path.join(root, "lib/try-on-catalogue.ts"), "utf8");
   const assets = [
     "golf-navy-bone.webp", "golf-bone-sage.webp", "golf-oxblood-bone.webp", "golf-stone-navy.webp",
     "tennis-navy-bone.webp", "tennis-oxblood-bone.webp", "tennis-sage-bone.webp", "tennis-stone-navy.webp",
@@ -77,7 +77,6 @@ test("ships fixed model photography for every people-based colourway", async () 
 
   await Promise.all(assets.map((asset) => access(path.join(root, "public/catalog/colourways", asset))));
   for (const asset of assets) assert.match(retailSource, new RegExp(asset.replace(".", "\\.")));
-  assert.match(tryOnSource, /modelPhotography/);
   assert.match(tryOnSource, /golf-navy-bone\.webp/);
   assert.match(tryOnSource, /tennis-navy-bone\.webp/);
   assert.match(tryOnSource, /club-tracksuit-ink\.webp/);

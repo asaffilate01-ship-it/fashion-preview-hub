@@ -4,12 +4,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useBag } from "@/components/bag-provider";
-import { getFeaturedColourways, type FeaturedProduct } from "@/lib/featured-products";
+import { getFeaturedColourways, productSizeGuide, studioProductId, type FeaturedProduct } from "@/lib/featured-products";
 import styles from "./product-detail.module.css";
 import type { StorefrontProduct } from "@/lib/commerce-types";
 import { formatGBP } from "@/lib/store";
 
-type Availability = { state: "loading" | "ready" | "unavailable"; product?: StorefrontProduct };
+type Availability = { state: "loading" | "ready" | "soldOut" | "unavailable"; product?: StorefrontProduct };
 
 export default function ProductDetailClient({ product }: { product: FeaturedProduct }) {
   const { addItem, ready: bagReady } = useBag();
@@ -24,8 +24,10 @@ export default function ProductDetailClient({ product }: { product: FeaturedProd
         if (!response.ok) throw new Error("Catalogue unavailable");
         const data = await response.json() as { products?: StorefrontProduct[] };
         const current = data.products?.find((entry) => entry.sku === product.sku);
-        if (!current || (current.tracked && current.available <= 0)) {
+        if (!current) {
           setAvailability({ state: "unavailable" });
+        } else if (current.tracked && current.available <= 0) {
+          setAvailability({ state: "soldOut", product: current });
         } else {
           setAvailability({ state: "ready", product: current });
         }
@@ -88,25 +90,25 @@ export default function ProductDetailClient({ product }: { product: FeaturedProd
                 </div>
               </div>
             )}
-            {available && managed ? <p style={{ fontSize: 24, fontWeight: 500, marginBottom: 20 }}>{formatGBP(managed.price)}</p> : null}
+            {managed ? <p style={{ fontSize: 24, fontWeight: 500, marginBottom: 20 }}>{formatGBP(managed.price)}</p> : null}
             <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", marginBottom: 12 }}>
               <label htmlFor="kalethon-size">Select size</label>
-              <Link href="/measurements" style={{ color: "inherit", fontSize: 13 }}>Size guide ↗</Link>
+              <Link href={productSizeGuide(product)} style={{ color: "inherit", fontSize: 13 }}>Size guide ↗</Link>
             </div>
             <select id="kalethon-size" value={size} onChange={(event) => { setSize(event.target.value); setFeedback(""); }} className={styles.sizeSelect}>
               <option value="">Choose your size</option>
               {product.sizes.map((option) => <option key={option} value={option}>{option}</option>)}
             </select>
             <button className={styles.buyButton} type="button" onClick={add} disabled={!available || !size || !bagReady}>
-              {availability.state === "loading" ? "Checking availability…" : !available ? "Currently unavailable" : !size ? "Select a size" : "Add to bag"}
+              {availability.state === "loading" ? "Checking availability…" : availability.state === "soldOut" ? "Out of stock" : !available ? "Currently unavailable" : !size ? "Select a size" : "Add to bag"}
             </button>
             <p role="status" aria-live="polite" style={{ minHeight: 25, marginTop: 12, fontSize: 13 }}>{feedback || (availability.state === "unavailable" ? "Ordering is unavailable until current catalogue and stock details are confirmed." : "")}</p>
             {available && <p className={styles.stockNote}>Available stock is checked by product; individual size availability is not yet guaranteed.</p>}
             {feedback && <Link href="/bag" style={{ display: "inline-block", marginTop: 6, color: "inherit", textDecoration: "underline" }}>View bag ↗</Link>}
           </div>
           <div style={{ marginTop: 30, lineHeight: 1.9, fontSize: 14 }}>
-            <p>Specific colour and finish are shown above. Made-to-order lead time, delivery costs and applicable taxes are confirmed at checkout.</p>
-            <Link href={`/try-on?product=${encodeURIComponent(product.productId)}&colour=${encodeURIComponent(product.colour)}`} style={{ display: "inline-block", marginTop: 15, color: "inherit" }}>Explore virtual try-on ↗</Link>
+            <p>Review your order total at checkout. For a delivery date or a sizing question, contact the team.</p>
+            <Link href={`/try-on?product=${encodeURIComponent(studioProductId(product.slug, product.productId))}&colour=${encodeURIComponent(product.colour)}`} style={{ display: "inline-block", marginTop: 15, color: "inherit" }}>Explore virtual try-on ↗</Link>
           </div>
         </section>
       </div>

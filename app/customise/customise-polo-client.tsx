@@ -712,7 +712,7 @@ export default function CustomisePoloClient() {
       setTryOnStage("queued");
       for (let attempt = 0; attempt < 36; attempt += 1) {
         await new Promise((resolve) => window.setTimeout(resolve, 2500));
-        const statusResponse = await fetch(`/api/try-on/status?id=${encodeURIComponent(data.id)}`, { cache: "no-store" });
+        const statusResponse = await fetch(`/api/try-on/status?id=${encodeURIComponent(data.id)}`, { cache: "no-store", headers: { Authorization: `Bearer ${data.access}` } });
         const statusData = await statusResponse.json();
         if (!statusResponse.ok) throw new Error(statusData.message || "The virtual studio connection was interrupted.");
         if (statusData.status === "completed" && statusData.output?.[0]) {

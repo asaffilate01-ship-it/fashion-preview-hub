@@ -3,152 +3,7 @@
 import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import ResponsiveProductImage from "@/components/responsive-product-image";
-import { createGarmentColourDataUrl } from "@/lib/garment-preview";
-import type { StoreColour } from "@/lib/store";
-
-type TryOnColourway = {
-  key: string;
-  label: string;
-  body: StoreColour;
-  collar: StoreColour;
-  cuff: StoreColour;
-  image?: string;
-  modelPhotography?: boolean;
-};
-
-type TryOnProduct = {
-  id: string;
-  name: string;
-  detail: string;
-  price: string;
-  image: string;
-  colourways: TryOnColourway[];
-};
-
-function colour(key: string, label: string, body: StoreColour, collar: StoreColour = body, cuff: StoreColour = collar, image?: string, modelPhotography = false): TryOnColourway {
-  return { key, label, body, collar, cuff, image, modelPhotography };
-}
-
-const products: TryOnProduct[] = [
-  {
-    id: "court-polo",
-    name: "The Court Polo",
-    detail: "Mercerised cotton piqué / contrast trim",
-    price: "£85",
-    image: "/catalog/court-polo-k.webp",
-    colourways: [
-      colour("bone-navy", "Bone / Navy", "Bone", "Navy", "Navy", "/catalog/court-polo-k.webp"),
-      colour("oxblood-bone", "Oxblood / Bone", "Oxblood", "Bone", "Bone", "/catalog/court-polo-oxblood.webp"),
-      colour("navy-bone", "Navy / Bone", "Navy", "Bone", "Bone", "/catalog/colourways/court-polo-navy-bone.webp"),
-      colour("sage-navy", "Sage / Navy", "Sage", "Navy", "Navy", "/catalog/colourways/court-polo-sage-navy.webp"),
-      colour("stone-oxblood", "Stone / Oxblood", "Stone", "Oxblood", "Oxblood", "/catalog/colourways/court-polo-stone-oxblood.webp"),
-    ],
-  },
-  {
-    id: "casual-polo",
-    name: "The Casual Contrast Polo",
-    detail: "Soft cotton piqué / relaxed drape",
-    price: "£85",
-    image: "/media/campaign-polo-960.webp",
-    colourways: [
-      colour("oxblood", "Oxblood", "Oxblood", "Oxblood", "Oxblood", "/media/campaign-polo-960.webp", true),
-      colour("bone", "Bone", "Bone", "Bone", "Bone", "/catalog/colourways/casual-polo-bone.webp", true),
-      colour("navy", "Navy", "Navy", "Navy", "Navy", "/catalog/colourways/casual-polo-navy.webp", true),
-      colour("sage", "Sage", "Sage", "Sage", "Sage", "/catalog/colourways/casual-polo-sage.webp", true),
-      colour("stone", "Stone", "Stone", "Stone", "Stone", "/catalog/colourways/casual-polo-stone.webp", true),
-    ],
-  },
-  {
-    id: "golf-polo",
-    name: "The Links Golf Polo",
-    detail: "Stretch performance piqué / golf cut",
-    price: "£85",
-    image: "/collections/golf.jpg",
-    colourways: [
-      colour("sage", "Sage", "Sage", "Sage", "Sage", "/collections/golf.jpg", true),
-      colour("navy-bone", "Navy / Bone", "Navy", "Navy", "Bone", "/catalog/colourways/golf-navy-bone.webp", true),
-      colour("bone-sage", "Bone / Sage", "Bone", "Sage", "Sage", "/catalog/colourways/golf-bone-sage.webp", true),
-      colour("oxblood-bone", "Oxblood / Bone", "Oxblood", "Oxblood", "Bone", "/catalog/colourways/golf-oxblood-bone.webp", true),
-      colour("stone-navy", "Stone / Navy", "Stone", "Stone", "Navy", "/catalog/colourways/golf-stone-navy.webp", true),
-    ],
-  },
-  {
-    id: "tennis-polo",
-    name: "The Baseline Tennis Polo",
-    detail: "Recycled stretch jersey / court cut",
-    price: "£85",
-    image: "/collections/tennis.jpg",
-    colourways: [
-      colour("bone-oxblood", "Bone / Oxblood", "Bone", "Oxblood", "Oxblood", "/collections/tennis.jpg", true),
-      colour("navy-bone", "Navy / Bone", "Navy", "Bone", "Bone", "/catalog/colourways/tennis-navy-bone.webp", true),
-      colour("oxblood-bone", "Oxblood / Bone", "Oxblood", "Bone", "Bone", "/catalog/colourways/tennis-oxblood-bone.webp", true),
-      colour("sage-bone", "Sage / Bone", "Sage", "Bone", "Bone", "/catalog/colourways/tennis-sage-bone.webp", true),
-      colour("stone-navy", "Stone / Navy", "Stone", "Navy", "Navy", "/catalog/colourways/tennis-stone-navy.webp", true),
-    ],
-  },
-  {
-    id: "performance-tee",
-    name: "The Form Tee",
-    detail: "Performance jersey / KALËTHON wordmark",
-    price: "£76",
-    image: "/try-on/form-tee.jpg",
-    colourways: [colour("ink", "Ink", "Ink", "Ink", "Ink", "/try-on/form-tee.jpg"), colour("bone", "Bone", "Bone", "Bone", "Bone", "/catalog/colourways/performance-tee-bone.webp"), colour("navy", "Navy", "Navy", "Navy", "Navy", "/catalog/colourways/performance-tee-navy.webp"), colour("oxblood", "Oxblood", "Oxblood", "Oxblood", "Oxblood", "/catalog/colourways/performance-tee-oxblood.webp"), colour("sage", "Sage", "Sage", "Sage", "Sage", "/catalog/colourways/performance-tee-sage.webp")],
-  },
-  {
-    id: "poise-hoodie",
-    name: "The Poise Pullover Hoodie",
-    detail: "Loopback cotton / structured hood",
-    price: "£125",
-    image: "/catalog/poise-pullover-hoodie.webp",
-    colourways: [colour("bone", "Bone", "Bone", "Bone", "Bone", "/catalog/poise-pullover-hoodie.webp"), colour("sage", "Sage", "Sage", "Sage", "Sage", "/catalog/poise-pullover-hoodie-sage.webp"), colour("navy", "Navy", "Navy", "Navy", "Navy", "/catalog/colourways/poise-hoodie-navy.webp"), colour("oxblood", "Oxblood", "Oxblood", "Oxblood", "Oxblood", "/catalog/colourways/poise-hoodie-oxblood.webp"), colour("stone", "Stone", "Stone", "Stone", "Stone", "/catalog/colourways/poise-hoodie-stone.webp")],
-  },
-  {
-    id: "club-zip-hoodie",
-    name: "The Club Zip Hoodie",
-    detail: "Brushed loopback / two-way zip",
-    price: "£133",
-    image: "/media/club-zip-hoodie-960.webp",
-    colourways: [colour("navy", "Navy", "Navy", "Navy", "Navy", "/media/club-zip-hoodie-960.webp"), colour("stone", "Stone", "Stone", "Stone", "Stone", "/catalog/club-zip-hoodie-stone.webp"), colour("ink", "Ink", "Ink", "Ink", "Ink", "/catalog/colourways/club-zip-hoodie-ink.webp"), colour("oxblood", "Oxblood", "Oxblood", "Oxblood", "Oxblood", "/catalog/colourways/club-zip-hoodie-oxblood.webp"), colour("sage", "Sage", "Sage", "Sage", "Sage", "/catalog/colourways/club-zip-hoodie-sage.webp")],
-  },
-  {
-    id: "motion-jogger",
-    name: "The Motion Jogger",
-    detail: "Structured double-knit / articulated knee",
-    price: "£110",
-    image: "/try-on/motion-jogger.jpg",
-    colourways: [colour("stone", "Stone", "Stone", "Stone", "Stone", "/try-on/motion-jogger.jpg"), colour("ink", "Ink", "Ink", "Ink", "Ink", "/catalog/colourways/motion-jogger-ink.webp"), colour("navy", "Navy", "Navy", "Navy", "Navy", "/catalog/colourways/motion-jogger-navy.webp"), colour("sage", "Sage", "Sage", "Sage", "Sage", "/catalog/colourways/motion-jogger-sage.webp"), colour("oxblood", "Oxblood", "Oxblood", "Oxblood", "Oxblood", "/catalog/colourways/motion-jogger-oxblood.webp")],
-  },
-  {
-    id: "court-short",
-    name: "The Women’s Court Short",
-    detail: "Stretch woven shell / integrated liner",
-    price: "£78",
-    image: "/try-on/court-short-photo.webp",
-    colourways: [colour("navy", "Navy", "Navy", "Navy", "Navy", "/try-on/court-short-photo.webp"), colour("ink", "Ink", "Ink", "Ink", "Ink", "/catalog/colourways/court-short-ink.webp"), colour("bone", "Bone", "Bone", "Bone", "Bone", "/catalog/colourways/court-short-bone.webp"), colour("sage", "Sage", "Sage", "Sage", "Sage", "/catalog/colourways/court-short-sage.webp"), colour("oxblood", "Oxblood", "Oxblood", "Oxblood", "Oxblood", "/catalog/colourways/court-short-oxblood.webp")],
-  },
-  {
-    id: "court-skirt",
-    name: "The Women’s Court Skort",
-    detail: "Stretch woven shell / integrated short",
-    price: "£92",
-    image: "/try-on/court-skort-photo.webp",
-    colourways: [colour("oxblood", "Oxblood", "Oxblood", "Oxblood", "Oxblood", "/try-on/court-skort-photo.webp"), colour("navy", "Navy", "Navy", "Navy", "Navy", "/catalog/colourways/court-skort-navy.webp"), colour("bone", "Bone", "Bone", "Bone", "Bone", "/catalog/colourways/court-skort-bone.webp"), colour("sage", "Sage", "Sage", "Sage", "Sage", "/catalog/colourways/court-skort-sage.webp"), colour("ink", "Ink", "Ink", "Ink", "Ink", "/catalog/colourways/court-skort-ink.webp")],
-  },
-  {
-    id: "club-tracksuit",
-    name: "The Club Tracksuit",
-    detail: "Coordinated brushed fleece set",
-    price: "£225",
-    image: "/media/campaign-hoodie-track-960.webp",
-    colourways: [
-      colour("ink", "Ink", "Ink", "Ink", "Ink", "/catalog/colourways/club-tracksuit-ink.webp", true),
-      colour("navy", "Navy", "Navy", "Navy", "Navy", "/catalog/colourways/club-tracksuit-navy.webp", true),
-      colour("stone", "Stone", "Stone", "Stone", "Stone", "/catalog/colourways/club-tracksuit-stone.webp", true),
-      colour("sage", "Sage", "Sage", "Sage", "Sage", "/catalog/colourways/club-tracksuit-sage.webp", true),
-      colour("oxblood", "Oxblood", "Oxblood", "Oxblood", "Oxblood", "/catalog/colourways/club-tracksuit-oxblood.webp", true),
-    ],
-  },
-];
+import { tryOnProducts as products } from "@/lib/try-on-catalogue";
 
 type CaptureMode = "camera" | "upload";
 type TryOnStage = "idle" | "preparing" | "queued" | "processing" | "complete" | "error";
@@ -207,20 +62,23 @@ export default function TryOnClient() {
   const [message, setMessage] = useState("");
   const [cameraReady, setCameraReady] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const previewRequest = useRef<AbortController | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
   const selected = products.find((product) => product.id === selectedId) ?? products[0];
   const selectedColour = selected.colourways.find((option) => option.key === selectedColourKey) ?? selected.colourways[0];
   const working = ["preparing", "queued", "processing"].includes(stage);
 
+  const cameraRequest = useRef(0);
   const stopCamera = () => {
+    cameraRequest.current++;
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
     setCameraReady(false);
   };
 
-  useEffect(() => () => stopCamera(), []);
+  useEffect(() => () => { stopCamera(); previewRequest.current?.abort(); }, []);
 
   const switchMode = (nextMode: CaptureMode) => {
     if (nextMode !== "camera") stopCamera();
@@ -241,10 +99,15 @@ export default function TryOnClient() {
 
     try {
       stopCamera();
+      const requestNumber = cameraRequest.current;
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 1600 } },
         audio: false,
       });
+      if (requestNumber !== cameraRequest.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
@@ -276,7 +139,8 @@ export default function TryOnClient() {
   };
 
   const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+    const input = event.currentTarget;
+    const file = input.files?.[0];
     if (!file) return;
     if (!/^image\/(jpeg|png|webp)$/i.test(file.type) || file.size > 10 * 1024 * 1024) {
       setStage("error");
@@ -295,7 +159,7 @@ export default function TryOnClient() {
       setStage("error");
       setMessage(error instanceof Error ? error.message : "We could not prepare that image.");
     } finally {
-      event.target.value = "";
+      input.value = "";
     }
   };
 
@@ -307,29 +171,22 @@ export default function TryOnClient() {
   };
 
   const createTryOn = async () => {
-    if (!personImage || !consent || working) return;
+    if (!personImage || !consent || working || previewRequest.current) return;
+    const controller = new AbortController();
+    previewRequest.current = controller;
     setResultImage(null);
     setMessage("");
     setStage("preparing");
 
     try {
-      let productData: string;
-      if (selectedColour.image && !selectedColour.modelPhotography) {
-        const productResponse = await fetch(selectedColour.image);
-        if (!productResponse.ok) throw new Error("The selected piece could not be prepared.");
-        productData = await dataUrlFromBlob(await productResponse.blob());
-      } else {
-        productData = await createGarmentColourDataUrl(selected.id, selectedColour.body, selectedColour.collar, selectedColour.cuff);
-      }
-
       const runResponse = await fetch("/api/try-on", {
+        signal: controller.signal,
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           productId: selected.id,
           modelImage: personImage,
-          productImage: productData,
-          colour: selectedColour.label,
+          colourKey: selectedColour.key,
         }),
       });
       const runData = await runResponse.json();
@@ -345,6 +202,8 @@ export default function TryOnClient() {
         await new Promise((resolve) => window.setTimeout(resolve, 2_500));
         const statusResponse = await fetch(`/api/try-on/status?id=${encodeURIComponent(runData.id)}`, {
           cache: "no-store",
+          signal: controller.signal,
+          headers: { Authorization: `Bearer ${runData.access}` },
         });
         const statusData = await statusResponse.json();
         if (!statusResponse.ok) throw new Error(statusData.message || "We lost contact with the virtual studio.");
@@ -362,7 +221,9 @@ export default function TryOnClient() {
       throw new Error("The preview is taking longer than expected. Please try again in a moment.");
     } catch (error) {
       setStage("error");
-      setMessage(error instanceof Error ? error.message : "The virtual studio could not complete this preview.");
+      if (!controller.signal.aborted) setMessage(error instanceof Error ? error.message : "The virtual studio could not complete this preview.");
+    } finally {
+      previewRequest.current = null;
     }
   };
 
@@ -381,6 +242,7 @@ export default function TryOnClient() {
             <button
               type="button"
               className={`tryon-product ${selectedId === product.id ? "is-selected" : ""}`}
+              disabled={working}
               key={product.id}
               onClick={() => {
                 setSelectedId(product.id);
@@ -393,14 +255,13 @@ export default function TryOnClient() {
             >
               <ResponsiveProductImage src={product.image} alt={product.name} sizes="(max-width: 640px) 76px, (max-width: 960px) 20vw, 72px" />
               <span><strong>{product.name}</strong><small>{product.detail}</small></span>
-              <b>{product.price}</b>
             </button>
           ))}
         </div>
         <div className="tryon-colour-picker" aria-label={`Choose a colour for ${selected.name}`}>
           <div><span>Selected colour</span><strong>{selectedColour.label}</strong><small>{selected.colourways.length} finished options</small></div>
           <div role="group" aria-label={`${selected.name} colours`}>
-            {selected.colourways.map((option) => <button type="button" className={option.key === selectedColour.key ? "is-selected" : ""} aria-pressed={option.key === selectedColour.key} aria-label={option.label} title={option.label} onClick={() => { setSelectedColourKey(option.key); setResultImage(null); setMessage(""); if (stage === "complete" || stage === "error") setStage("idle"); }} key={option.key}><i className={`swatch-${option.body.toLowerCase()}`} /><i className={`swatch-${option.collar.toLowerCase()}`} /></button>)}
+            {selected.colourways.map((option) => <button type="button" disabled={working} className={option.key === selectedColour.key ? "is-selected" : ""} aria-pressed={option.key === selectedColour.key} aria-label={option.label} title={option.label} onClick={() => { setSelectedColourKey(option.key); setResultImage(null); setMessage(""); if (stage === "complete" || stage === "error") setStage("idle"); }} key={option.key}><i className={`swatch-${option.body.toLowerCase()}`} /><i className={`swatch-${option.collar.toLowerCase()}`} /></button>)}
           </div>
         </div>
       </div>
@@ -408,8 +269,8 @@ export default function TryOnClient() {
       <div className="tryon-capture">
         <div className="tryon-step-heading"><span>02</span><h3>Add your portrait</h3></div>
         <div className="capture-tabs" role="tablist" aria-label="Portrait method">
-          <button type="button" role="tab" aria-selected={mode === "camera"} onClick={() => switchMode("camera")}>Camera capture</button>
-          <button type="button" role="tab" aria-selected={mode === "upload"} onClick={() => switchMode("upload")}>Upload photo</button>
+          <button type="button" role="tab" disabled={working} aria-selected={mode === "camera"} onClick={() => switchMode("camera")}>Camera capture</button>
+          <button type="button" role="tab" disabled={working} aria-selected={mode === "upload"} onClick={() => switchMode("upload")}>Upload photo</button>
         </div>
 
         <div className="capture-frame">
@@ -432,13 +293,13 @@ export default function TryOnClient() {
             </>
           ) : (
             <label className="upload-placeholder">
-              <input type="file" accept="image/jpeg,image/png,image/webp" capture="user" onChange={handleFile} />
+              <input type="file" accept="image/jpeg,image/png,image/webp" disabled={working} onChange={handleFile} />
               <span className="upload-plus" aria-hidden="true">+</span>
               <strong>Choose a portrait</strong>
               <small>JPG, PNG or WebP / up to 10 MB</small>
             </label>
           )}
-          {personImage && <button type="button" className="retake-button" onClick={resetPortrait}>Choose another</button>}
+          {personImage && <button type="button" className="retake-button" disabled={working} onClick={resetPortrait}>Choose another</button>}
         </div>
         <p className="capture-guidance">For the best result: face the camera, use even light and keep your full outfit visible.</p>
       </div>
