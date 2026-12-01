@@ -41,7 +41,16 @@ const worker = {
         // Local preview has no image binding. Redirecting lets the browser load
         // the source from the correct public origin without an internal Worker
         // HTTPS request back to Vite (which causes WRONG_VERSION_NUMBER).
-        return Response.redirect(new URL(src, request.url), 307);
+        let imageUrl: URL;
+        try {
+          imageUrl = new URL(src, url);
+        } catch {
+          return new Response("Invalid image URL", { status: 400 });
+        }
+        if (imageUrl.origin !== url.origin || imageUrl.username || imageUrl.password || imageUrl.pathname === url.pathname) {
+          return new Response("Invalid image URL", { status: 400 });
+        }
+        return Response.redirect(imageUrl.href, 307);
       }
       const allowedWidths = [...DEFAULT_DEVICE_SIZES, ...DEFAULT_IMAGE_SIZES];
       return handleImageOptimization(request, {

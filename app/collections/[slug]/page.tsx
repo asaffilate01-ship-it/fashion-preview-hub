@@ -54,7 +54,9 @@ export default async function DepartmentPage({ params }: { params: Promise<{ slu
           <h1 id="department-title">{department.title}</h1>
           <p className={styles.heroLead}>{editorial.lead}</p>
           <p className={styles.heroDescription}>{department.description}</p>
-          <a className={styles.heroAction} href="#discover">{upcoming ? "Explore the concept collections" : "Discover the collection"} <span aria-hidden="true">↓</span></a>
+          {slug === "team-pro" ? (
+            <Link className={styles.heroAction} href="/pro/designer">Design your team kit ↗</Link>
+          ) : (<a className={styles.heroAction} href="#discover">{upcoming ? "Explore the concept collections" : "Discover the collection"} <span aria-hidden="true">↓</span></a>)}
         </div>
         <p className={styles.heroCaption}>{editorial.caption}{editorial.visual.concept ? " · Original concept illustration, not a product photograph" : ""}</p>
       </section>

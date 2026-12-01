@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 export type AdminIdentity = { email: string; displayName: string };
 
 function allowed(email: string) {
-  const configured = (process.env.ADMIN_EMAILS || "hello@kalethon.com").split(",").map((item) => item.trim().toLowerCase()).filter(Boolean);
+  const configured = (process.env.ADMIN_EMAILS || "").split(",").map((item) => item.trim().toLowerCase()).filter(Boolean);
   return configured.includes(email.toLowerCase());
 }
 

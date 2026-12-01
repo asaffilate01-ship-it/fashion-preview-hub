@@ -1141,6 +1141,8 @@ footer { padding: 70px 4vw 24px; background: var(--ink); color: #fff; }
 .search-group > h2 { margin: 0; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; }
 .search-group > div { border-top: 1px solid var(--line); }
 .search-group a { min-height: 104px; padding: 12px 0; display: grid; grid-template-columns: 82px 1fr auto; align-items: center; gap: 20px; border-bottom: 1px solid var(--line); }
+.search-group a.search-text-result { grid-template-columns: minmax(0, 1fr) auto; }
+.search-text-result strong { grid-column: 2; }
 .search-group img { width: 82px; height: 80px; display: block; object-fit: cover; background: #e9e2d8; }
 .search-group span { display: flex; flex-direction: column; gap: 6px; }
 .search-group b { font-size: 15px; }

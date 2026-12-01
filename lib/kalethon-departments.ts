@@ -32,7 +32,7 @@ export const kalethonDepartments: KalethonDepartment[] = [
     { title: "Training & gym", products: ["Focus mitts", "Thai pads", "Kick shields", "Punching bags", "Speed balls", "Double-end balls", "Training bags"] },
     { title: "Fight apparel", products: ["Boxing shorts", "MMA shorts", "Rash guards", "Training shirts", "Walkout hoodies"] }
   ] },
-  { slug: "team-pro", title: "Team & Pro", kicker: "For teams and institutions", description: "Professional sublimation, club collections and custom kits, with approvals and bulk ordering to follow.", categories: [
+  { slug: "team-pro", title: "Team & Pro", kicker: "For teams and institutions", description: "Design custom kits for your club, add player names and numbers, and request a team quotation.", categories: [
     { title: "Team kits", products: ["Football match kits", "Football training wear", "Cricket match whites", "Cricket coloured kits", "Rugby kits", "Basketball kits", "Volleyball kits"] },
     { title: "Custom manufacturing", products: ["Sublimated jerseys", "Team shorts", "Custom tracksuits", "Embroidered polos", "Club hoodies", "Staff uniforms", "Team bags"] },
     { title: "Team services", products: ["Club storefronts", "Player names and numbers", "Logo placement", "Bulk quotation", "Artwork approval"] }
