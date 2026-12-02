@@ -42,6 +42,11 @@ export default function OrderPackingDialog({ order, onClose }: { order: Commerce
         {details.items.length ? <ul className="divide-y">{details.items.map((item, index) => <li key={index} className="py-3">
           <strong>{item.quantity} × {item.name}</strong>{item.sku && <div>{item.sku}</div>}{item.specification && <p>{item.specification}</p>}
         </li>)}</ul> : <p>No item details recorded. Check the order in Stripe.</p>}
+        <h3 className="mt-6 font-semibold">Recent status changes</h3>
+        {details.changes?.length ? <ol className="divide-y">{details.changes.map(change => <li key={change.id} className="py-2">
+          <p>{change.field === "status" ? "Order" : "Fulfilment"} · {change.previous.replaceAll("_", " ")} → {change.value.replaceAll("_", " ")}</p>
+          <small>{change.actor} · <time dateTime={change.createdAt}>{new Date(change.createdAt).toLocaleString("en-GB")}</time></small>
+        </li>)}</ol> : <p>No status changes recorded.</p>}
       </>}
   </dialog>;
 }

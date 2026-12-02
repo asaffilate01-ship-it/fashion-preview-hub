@@ -85,6 +85,11 @@ const DDL: string[] = [
   `CREATE UNIQUE INDEX IF NOT EXISTS commerce_orders_stripe_unique ON commerce_orders (stripe_session_id)`,
   `CREATE INDEX IF NOT EXISTS commerce_orders_created_idx ON commerce_orders (created_at)`,
   `CREATE INDEX IF NOT EXISTS commerce_orders_status_idx ON commerce_orders (status)`,
+  `CREATE TABLE IF NOT EXISTS commerce_order_changes (
+    id text PRIMARY KEY NOT NULL, order_id text NOT NULL REFERENCES commerce_orders(id) ON DELETE CASCADE,
+    field text NOT NULL, previous text NOT NULL, value text NOT NULL, actor text NOT NULL, created_at text NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS commerce_order_changes_field_idx ON commerce_order_changes(order_id, field)`,
   `CREATE TABLE IF NOT EXISTS commerce_order_items (
     id text PRIMARY KEY NOT NULL,
     order_id text NOT NULL REFERENCES commerce_orders(id) ON DELETE cascade,

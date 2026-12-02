@@ -129,3 +129,28 @@ test("packing details use the delivery recipient and retain item specifications 
     sql.close();
   }
 });
+
+test("independent order edits survive concurrency and a stale revision cannot overwrite a later change", async () => {
+  const { sql, commerce } = commerceFixture();
+  try {
+    await commerce.recordPaidStripeOrder("evt_edit", "completed", { id: "cs_test_edit" });
+    const order = async () => (await commerce.getCommerceOverview(["orders"])).orders[0];
+    const first = await order();
+    const save = (field, previous, value, revision) => commerce.updateCommerceOrder(first.id, field, previous, value, revision, "staff@example.test");
+    assert.deepEqual(await Promise.all([
+      save("status", "new", "confirmed", first.statusRevision),
+      save("fulfilmentStatus", "unfulfilled", "processing", first.fulfilmentRevision),
+    ]), [true, true]);
+    const updated = await order();
+    assert.deepEqual([updated.status, updated.fulfilmentStatus], ["confirmed", "processing"]);
+    assert.equal(await save("status", "confirmed", "new", updated.statusRevision), true);
+    assert.equal(await save("status", "new", "completed", first.statusRevision), false);
+    const details = await commerce.getOrderPackingDetails(first.id);
+    assert.equal(details.changes.length, 3);
+    assert.equal(details.changes[0].actor, "staff@example.test");
+    assert.deepEqual([details.changes[0].previous, details.changes[0].value], ["confirmed", "new"]);
+    assert.equal((await order()).status, "new");
+  } finally {
+    sql.close();
+  }
+});
