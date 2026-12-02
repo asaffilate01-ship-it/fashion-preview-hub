@@ -102,3 +102,30 @@ test("checkout reservations are atomic across competing sessions and across a mu
     sql.close();
   }
 });
+
+test("packing details use the delivery recipient and retain item specifications across webhook retries", async () => {
+  const { sql, commerce } = commerceFixture();
+  try {
+    const session = {
+      id: "cs_test_packing", customer_details: { name: "Purchaser" },
+      line_items: { data: [{ quantity: 2, price: { product: { name: "Court Polo", metadata: { sku: "SKU-A", specification: "Bone / Regular / L" } } } }] },
+    };
+    await commerce.recordPaidStripeOrder("evt_packing", "completed", session);
+    const { id } = sql.prepare("SELECT id FROM commerce_orders").get();
+    assert.deepEqual((await commerce.getOrderPackingDetails(id)).addressLines, []);
+    const delivery = { name: "Recipient", address: { line1: "12 Example Road", city: "Luton", country: "GB" } };
+    await commerce.recordPaidStripeOrder("evt_retry", "completed", { ...session, collected_information: { shipping_details: delivery } });
+    const details = await commerce.getOrderPackingDetails(id);
+    assert.equal(details.recipient, "Recipient");
+    assert.deepEqual(details.addressLines, ["12 Example Road", "Luton", "GB"]);
+    assert.deepEqual(details.items.map(item => ({ ...item })), [{ name: "Court Polo", sku: "SKU-A", quantity: 2, specification: "Bone / Regular / L" }]);
+    await commerce.recordPaidStripeOrder("evt_old", "completed", { ...session, shipping_details: { ...delivery, name: "Other" } });
+    assert.equal((await commerce.getOrderPackingDetails(id)).recipient, "Recipient");
+    await commerce.recordPaidStripeOrder("evt_legacy", "completed", { ...session, id: "cs_test_legacy", shipping_details: delivery });
+    const legacy = sql.prepare("SELECT id FROM commerce_orders WHERE stripe_session_id=?").get("cs_test_legacy");
+    assert.equal((await commerce.getOrderPackingDetails(legacy.id)).recipient, "Recipient");
+    assert.equal(await commerce.getOrderPackingDetails("unknown"), null);
+  } finally {
+    sql.close();
+  }
+});

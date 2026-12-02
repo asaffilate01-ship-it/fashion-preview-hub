@@ -1,0 +1,29 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync } from "node:fs";
+import ts from "typescript";
+
+test("packing records require the orders permission and cannot be cached", async () => {
+  const src = readFileSync(new URL("../app/api/admin/commerce/packing/route.ts", import.meta.url), "utf8");
+  const js = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  let user = null;
+  const reads = [];
+  const deps = {
+    "next/server": { NextResponse: Response },
+    "@/lib/admin-auth": { getAdminIdentity: () => user },
+    "@/db/commerce": { getOrderPackingDetails(id) { reads.push(id); return id === "one" ? { items: [] } : null; } },
+  };
+  const route = {};
+  new Function("exports", "require", js)(route, key => deps[key]);
+  const get = id => route.GET(new Request("https://example.test/api/admin/commerce/packing?id=" + id));
+  assert.equal((await get("one")).status, 401);
+  user = { sections: ["inventory"] };
+  assert.equal((await get("one")).status, 403);
+  user = { sections: ["orders"] };
+  assert.equal((await get("")).status, 400);
+  assert.deepEqual(reads, []);
+  const response = await get("one");
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
+  assert.equal((await get("missing")).status, 404);
+});

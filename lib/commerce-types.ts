@@ -94,3 +94,9 @@ export type CommerceOverview = {
   orders: CommerceOrder[];
   questions: CommerceQuestion[];
 };
+
+export type OrderPackingDetails = {
+  recipient: string;
+  addressLines: string[];
+  items: { name: string; sku: string; quantity: number; specification: string }[];
+};

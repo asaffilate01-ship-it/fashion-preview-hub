@@ -22,6 +22,7 @@ type StripeSession = {
   currency?: string;
   payment_status?: string;
   customer_details?: { email?: string; name?: string };
+  collected_information?: { shipping_details?: { name?: string; address?: Record<string, string | null> } | null };
   shipping_details?: { name?: string; address?: Record<string, string | null> };
   line_items?: { data?: StripeLineItem[]; has_more?: boolean };
 };
@@ -111,7 +112,7 @@ async function sendEmail(to: string, subject: string, html: string, idempotencyK
 async function notifyOrder(session: StripeSession) {
   const items = session.line_items?.data ?? [];
   const itemRows = items.map((item) => `<li><strong>${escapeHtml(item.description ?? "KALËTHON garment")}</strong> × ${item.quantity ?? 1} — ${formatMoney(item.amount_total, item.currency)}</li>`).join("");
-  const customerName = escapeHtml(session.customer_details?.name ?? session.shipping_details?.name ?? "Customer");
+  const customerName = escapeHtml(session.customer_details?.name ?? session.collected_information?.shipping_details?.name ?? session.shipping_details?.name ?? "Customer");
   const orderTotal = formatMoney(session.amount_total, session.currency);
   const orderHtml = `<h1>New KALËTHON order</h1><p><strong>Stripe session:</strong> ${escapeHtml(session.id)}</p><p><strong>Customer:</strong> ${customerName}</p><p><strong>Email:</strong> ${escapeHtml(session.customer_details?.email ?? "Not supplied")}</p><ul>${itemRows}</ul><p><strong>Total paid:</strong> ${orderTotal}</p><p>Open Stripe to review the verified payment and delivery address before fulfilment.</p>`;
   await sendEmail(process.env.ORDER_EMAIL_TO ?? "hello@kalethon.com", `New KALËTHON order · ${orderTotal}`, orderHtml, `kalethon/${session.id}/owner`);
