@@ -1,6 +1,6 @@
 import type { AdminSection } from "@/lib/staff-permissions";
 import { ensureCommerceSchema } from "./bootstrap";
-import type { CommerceInventoryRow, CommerceOrder, CommerceOverview, CommerceProduct, CommerceQuestion, StockMovement, StorefrontProduct } from "@/lib/commerce-types";
+import type { CommerceInventoryRow, OrderPackingDetails, CommerceOrder, CommerceOverview, CommerceProduct, CommerceQuestion, StockMovement, StorefrontProduct } from "@/lib/commerce-types";
 
 const seedProducts = [
   ["court-polo-bone", "KAL-POLO-BONE", "court-polo-bone", "Court Polo", "Polos", "Sport-to-city polo", "/catalog/court-polo-k.webp", 8500, 3600],
@@ -224,6 +224,25 @@ export async function releaseCheckoutStock(sessionId: string) {
   await database.batch(endReservation(database, sessionId, false, new Date().toISOString()));
 }
 
+export async function getOrderPackingDetails(id: string): Promise<OrderPackingDetails | null> {
+  const database = await db();
+  const order = await database.prepare("SELECT shipping_address AS address FROM commerce_orders WHERE id = ?")
+    .bind(id).first<{ address: string }>();
+  if (!order) return null;
+  let address: Record<string, unknown> = {};
+  try { address = JSON.parse(order.address) ?? {}; } catch { /* A legacy address may be unavailable. */ }
+  const field = (key: string) => typeof address[key] === "string" ? address[key].trim() : "";
+  const items = await database.prepare("SELECT name, sku, quantity, specification FROM commerce_order_items WHERE order_id = ? ORDER BY rowid")
+    .bind(id).all<OrderPackingDetails["items"][number]>();
+  return {
+    recipient: field("recipient"),
+    addressLines: [field("line1"), field("line2"), field("city"), field("state"), field("postal_code"), field("country")].filter(Boolean),
+    items: rows(items),
+  };
+}
+
+type ShippingDetails = { name?: string; address?: Record<string, string | null> };
+
 type PaidSession = {
   id: string;
   amount_total?: number;
@@ -231,20 +250,28 @@ type PaidSession = {
   total_details?: { amount_shipping?: number; amount_tax?: number };
   currency?: string;
   customer_details?: { email?: string; name?: string };
-  shipping_details?: { name?: string; address?: Record<string, string | null> };
+  shipping_details?: ShippingDetails;
+  collected_information?: { shipping_details?: ShippingDetails | null };
   line_items?: { data?: Array<{ description?: string; quantity?: number; amount_total?: number; price?: { unit_amount?: number; product?: { name?: string; metadata?: Record<string, string> } } }> };
 };
 
 export async function recordPaidStripeOrder(eventId: string, eventType: string, session: PaidSession) {
   const database = await db();
   const existingOrder = () => database.prepare("SELECT id FROM commerce_orders WHERE stripe_session_id = ?").bind(session.id).first<{ id: string }>();
-  if (await existingOrder()) return;
+  const delivery = session.collected_information?.shipping_details ?? session.shipping_details;
+  const shippingAddress = JSON.stringify(delivery?.address ? { ...delivery.address, recipient: delivery.name ?? "" } : {});
+  if (await existingOrder()) {
+    if (delivery?.address) {
+      await database.prepare("UPDATE commerce_orders SET shipping_address = ? WHERE stripe_session_id = ? AND shipping_address = '{}'").bind(shippingAddress, session.id).run();
+    }
+    return;
+  }
   const now = new Date().toISOString();
   const orderId = crypto.randomUUID();
   const orderNumber = `KAL-${now.slice(2, 10).replace(/-/g, "")}-${session.id.slice(-6).toUpperCase()}`;
   const items = session.line_items?.data ?? [];
   const statements = [
-    database.prepare("INSERT INTO commerce_orders (id, order_number, stripe_session_id, status, payment_status, fulfilment_status, customer_name, customer_email, currency, subtotal, shipping, tax, total, shipping_address, created_at, updated_at) VALUES (?, ?, ?, 'new', 'paid', 'unfulfilled', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(orderId, orderNumber, session.id, session.customer_details?.name ?? session.shipping_details?.name ?? "", session.customer_details?.email ?? "", session.currency ?? "gbp", Number(session.amount_subtotal ?? session.amount_total ?? 0), Number(session.total_details?.amount_shipping ?? 0), Number(session.total_details?.amount_tax ?? 0), Number(session.amount_total ?? 0), JSON.stringify(session.shipping_details?.address ?? {}), now, now),
+    database.prepare("INSERT INTO commerce_orders (id, order_number, stripe_session_id, status, payment_status, fulfilment_status, customer_name, customer_email, currency, subtotal, shipping, tax, total, shipping_address, created_at, updated_at) VALUES (?, ?, ?, 'new', 'paid', 'unfulfilled', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(orderId, orderNumber, session.id, session.customer_details?.name ?? delivery?.name ?? "", session.customer_details?.email ?? "", session.currency ?? "gbp", Number(session.amount_subtotal ?? session.amount_total ?? 0), Number(session.total_details?.amount_shipping ?? 0), Number(session.total_details?.amount_tax ?? 0), Number(session.amount_total ?? 0), shippingAddress, now, now),
     database.prepare("INSERT INTO commerce_webhook_events (id, event_type, processed_at) VALUES (?, ?, ?)").bind(eventId, eventType, now),
   ];
   for (const item of items) {
