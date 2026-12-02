@@ -42,6 +42,17 @@ const DDL: string[] = [
   )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS commerce_inventory_sku_unique ON commerce_inventory (sku)`,
   `CREATE INDEX IF NOT EXISTS commerce_inventory_product_idx ON commerce_inventory (product_id)`,
+  `CREATE TABLE IF NOT EXISTS commerce_checkout_requests (
+    session_id TEXT NOT NULL, sku TEXT NOT NULL, expires_at INTEGER NOT NULL, next_check_at INTEGER NOT NULL DEFAULT 0, quantity INTEGER NOT NULL,
+    CONSTRAINT checkout_stock_available CHECK (quantity > 0),
+    PRIMARY KEY (session_id, sku)
+  )`,
+  `CREATE INDEX IF NOT EXISTS checkout_request_expiry ON commerce_checkout_requests (expires_at, next_check_at)`,
+  `CREATE TABLE IF NOT EXISTS commerce_checkout_allocations (
+    session_id TEXT NOT NULL, inventory_id TEXT NOT NULL REFERENCES commerce_inventory(id),
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    PRIMARY KEY (session_id, inventory_id)
+  )`,
   `CREATE TABLE IF NOT EXISTS commerce_inventory_movements (
     id text PRIMARY KEY NOT NULL,
     inventory_id text NOT NULL REFERENCES commerce_inventory(id) ON DELETE cascade,
