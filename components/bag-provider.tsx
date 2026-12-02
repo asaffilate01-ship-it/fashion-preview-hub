@@ -1,7 +1,9 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { BagItem } from "@/lib/store";
+
+import { subtractPurchased, type PurchasedLine } from "@/lib/bag-review";
 
 const STORAGE_KEY = "kalethon-bag-v1";
 
@@ -13,6 +15,7 @@ type BagContextValue = {
   removeItem: (id: string) => void;
   setQuantity: (id: string, quantity: number) => void;
   clear: () => void;
+  removePurchased: (lines: PurchasedLine[]) => void;
 };
 
 const BagContext = createContext<BagContextValue | null>(null);
@@ -39,7 +42,7 @@ export default function BagProvider({ children }: { children: React.ReactNode })
           })));
         }
       } catch {
-        window.localStorage.removeItem(STORAGE_KEY);
+        // Storage can be unavailable in private browsing. Keep using the in-memory bag.
       } finally {
         setReady(true);
       }
@@ -48,8 +51,12 @@ export default function BagProvider({ children }: { children: React.ReactNode })
   }, []);
 
   useEffect(() => {
-    if (ready) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    if (ready) {
+      try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); } catch { /* Keep the bag usable in memory. */ }
+    }
   }, [items, ready]);
+
+  const removePurchased = useCallback((lines: PurchasedLine[]) => setItems((current) => subtractPurchased(current, lines)), []);
 
   const value = useMemo<BagContextValue>(() => ({
     items,
@@ -63,7 +70,8 @@ export default function BagProvider({ children }: { children: React.ReactNode })
     removeItem: (id) => setItems((current) => current.filter((item) => item.id !== id)),
     setQuantity: (id, quantity) => setItems((current) => current.map((item) => item.id === id ? { ...item, quantity: Math.max(1, Math.min(5, quantity)) } : item)),
     clear: () => setItems([]),
-  }), [items, ready]);
+    removePurchased,
+  }), [items, ready, removePurchased]);
 
   return <BagContext.Provider value={value}>{children}</BagContext.Provider>;
 }

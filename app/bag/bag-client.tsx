@@ -6,23 +6,56 @@ import Image from "next/image";
 import { useBag } from "@/components/bag-provider";
 import GarmentColourPreview from "@/components/garment-colour-preview";
 import { livePreviewAssets } from "@/lib/garment-preview";
-import { formatGBP, unitAmountFor } from "@/lib/store";
+import { formatGBP } from "@/lib/store";
+
+import { reviewBag } from "@/lib/bag-review";
+import type { StorefrontProduct } from "@/lib/commerce-types";
 
 export default function BagClient() {
-  const { items, ready, removeItem, setQuantity, clear } = useBag();
+  const { items, ready, removeItem, setQuantity, clear, removePurchased } = useBag();
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [marketingConsent, setMarketingConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [checkoutNotice, setCheckoutNotice] = useState("");
-  const subtotal = items.reduce((total, item) => total + (unitAmountFor(item) * item.quantity), 0);
+  const [paid, setPaid] = useState(false);
+  const [verifying, setVerifying] = useState(true);
+  const [catalogue, setCatalogue] = useState<StorefrontProduct[] | null>(null);
+  const [catalogueError, setCatalogueError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const hasItems = items.length > 0;
+  const lines = reviewBag(items, catalogue ?? []);
+  const canCheckout = Boolean(catalogue) && hasItems && lines.every((line) => !line.problem) && items.length <= 12;
+  const subtotal = catalogue && lines.every((line) => line.product)
+    ? lines.reduce((sum, line) => sum + line.product!.price * line.item.quantity, 0) : null;
+  const refresh = () => {
+    setCatalogue(null);
+    setCatalogueError(false);
+    setTermsAccepted(false);
+    setAttempt((value) => value + 1);
+  };
 
   useEffect(() => {
+    if (!ready || !hasItems) return;
+    const controller = new AbortController();
+    fetch("/api/catalog?review=1", { signal: controller.signal, cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (!Array.isArray(data.products)) throw new Error();
+        if (!controller.signal.aborted) setCatalogue(data.products);
+      }).catch(() => { if (!controller.signal.aborted) setCatalogueError(true); });
+    return () => controller.abort();
+  }, [ready, hasItems, attempt]);
+
+  useEffect(() => {
+    if (!ready) return;
     let controller: AbortController | undefined;
     // Schedule state transitions in an external callback so effect setup remains pure.
     const timer = window.setTimeout(() => {
       const params = new URLSearchParams(window.location.search);
       const status = params.get("checkout");
+      if (status !== "success") setVerifying(false);
       if (status === "cancelled") {
         setCheckoutNotice("Checkout was cancelled. Your pieces are still in the bag.");
         window.history.replaceState({}, "", "/bag");
@@ -31,6 +64,7 @@ export default function BagClient() {
       if (status !== "success") return;
       const sessionId = params.get("session_id");
       if (!sessionId) {
+        setVerifying(false);
         setCheckoutNotice("We could not verify this checkout. Your bag is unchanged.");
         window.history.replaceState({}, "", "/bag");
         return;
@@ -44,7 +78,15 @@ export default function BagClient() {
         const result = await response.json() as { verified?: boolean };
         if (controller?.signal.aborted) return;
         if (result.verified === true) {
-          clear();
+          setPaid(true);
+          try {
+            const key = `kalethon-checkout-${sessionId}`;
+            const saved = JSON.parse(sessionStorage.getItem(key) ?? "null");
+            if (Array.isArray(saved)) {
+              sessionStorage.removeItem(key);
+              removePurchased(saved);
+            }
+          } catch { /* Payment is verified even when tab storage is unavailable. */ }
           setCheckoutNotice("Payment verified. Your KALËTHON order confirmation is being processed.");
         } else {
           setCheckoutNotice("Payment is not yet confirmed. Your bag has been kept intact.");
@@ -52,27 +94,31 @@ export default function BagClient() {
       }).catch(() => {
         if (!controller?.signal.aborted) setCheckoutNotice("We could not verify payment yet. Your bag is unchanged. Check your email or contact support before attempting another payment.");
       }).finally(() => {
-        if (!controller?.signal.aborted) window.history.replaceState({}, "", "/bag");
+        if (!controller?.signal.aborted) { setVerifying(false); window.history.replaceState({}, "", "/bag"); }
       });
     }, 0);
     return () => {
       window.clearTimeout(timer);
       controller?.abort();
     };
-  }, [clear]);
+  }, [ready, removePurchased]);
 
   const checkout = async () => {
-    if (!termsAccepted || items.length === 0 || busy) return;
+    if (!termsAccepted || !canCheckout || verifying || busy) return;
     setBusy(true);
     setMessage("");
     try {
       const response = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items, termsAccepted, marketingConsent }),
+        body: JSON.stringify({ items: lines.map(({ item, product }) => ({ ...item, unitAmount: product!.price })), termsAccepted, marketingConsent }),
       });
       const data = await response.json();
+      if (response.status === 409) refresh();
       if (!response.ok || typeof data.url !== "string") throw new Error(data.message || "Secure checkout could not start.");
+      if (typeof data.sessionId === "string") {
+        try { sessionStorage.setItem(`kalethon-checkout-${data.sessionId}`, JSON.stringify(items.map(({ id, quantity }) => ({ id, quantity })))); } catch { /* Preserve bag on return if storage is unavailable. */ }
+      }
       window.location.assign(data.url);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Secure checkout could not start.");
@@ -81,24 +127,28 @@ export default function BagClient() {
   };
 
   if (!ready) return <section className="bag-shell"><p>Preparing your bag…</p></section>;
-  if (items.length === 0) return <section className="bag-empty"><span>0</span>{checkoutNotice && <p className="bag-success" role="status">{checkoutNotice}</p>}<h2>{checkoutNotice ? "Order received." : "Your bag is ready."}</h2><p>{checkoutNotice || "Choose a finished colourway and size from the collection."}</p><Link href="/#pieces">Shop KALËTHON clothing ↗</Link></section>;
+  if (items.length === 0) return <section className="bag-empty"><span>0</span>{checkoutNotice && <p className="bag-success" role="status">{checkoutNotice}</p>}<h2>{paid ? "Order received." : "Your bag is empty."}</h2><p>Choose a finished colourway and size from the collection.</p><Link href="/#pieces">Shop KALËTHON clothing ↗</Link></section>;
 
   return <section className="bag-shell">
     <div className="bag-items">
       <div className="bag-list-heading"><span>{items.length} design{items.length === 1 ? "" : "s"}</span><button type="button" onClick={clear}>Clear bag</button></div>
-      {items.map((item) => <article className="bag-item" key={item.id}>
+      {lines.map(({ item, product, problem }) => <article className="bag-item" key={item.id}>
         <div className="bag-item-media">{item.previewMode === "photograph" || !livePreviewAssets[item.productId] ? <Image src={item.image} alt={`${item.name} in ${item.bodyColour}`} width={300} height={352} unoptimized /> : <GarmentColourPreview productId={item.productId} name={item.name} bodyColour={item.bodyColour} collarColour={item.collarColour} cuffColour={item.cuffColour} />}</div>
-        <div><p>Made to order</p><h2>{item.name}</h2><dl><div><dt>Colour</dt><dd>{item.bodyColour}</dd></div><div><dt>Style</dt><dd>{item.finish}</dd></div><div><dt>Fit / size</dt><dd>{item.fit} / {item.size}</dd></div><div><dt>Sleeve</dt><dd>{item.sleeve}</dd></div><div><dt>Signature</dt><dd>{item.branding}</dd></div></dl><button type="button" onClick={() => removeItem(item.id)}>Remove</button></div>
-        <div className="bag-item-price"><strong>{formatGBP(unitAmountFor(item) * item.quantity)}</strong><label>Quantity<select value={item.quantity} onChange={(event) => setQuantity(item.id, Number(event.target.value))}>{[1,2,3,4,5].map((quantity) => <option value={quantity} key={quantity}>{quantity}</option>)}</select></label></div>
+        <div><h2>{item.name}</h2><dl><div><dt>Colour</dt><dd>{item.bodyColour}</dd></div><div><dt>Style</dt><dd>{item.finish}</dd></div><div><dt>Fit / size</dt><dd>{item.fit} / {item.size}</dd></div><div><dt>Sleeve</dt><dd>{item.sleeve}</dd></div><div><dt>Signature</dt><dd>{item.branding}</dd></div></dl>{catalogue && problem && <p className="bag-line-warning" role="status">{problem}</p>}{product && typeof item.unitAmount === "number" && product.price !== item.unitAmount && <p className="bag-line-warning">Current unit price {formatGBP(product.price)}. Previously {formatGBP(item.unitAmount)}.</p>}<button type="button" onClick={() => removeItem(item.id)}>Remove</button></div>
+        <div className="bag-item-price"><strong>{product ? formatGBP(product.price * item.quantity) : "—"}</strong><label>Quantity<select value={item.quantity} onChange={(event) => setQuantity(item.id, Number(event.target.value))}>{[1,2,3,4,5].map((quantity) => <option value={quantity} key={quantity}>{quantity}</option>)}</select></label></div>
       </article>)}
     </div>
     <aside className="bag-summary">
       {checkoutNotice && <p className="bag-success" role="status">{checkoutNotice}</p>}
-      <p className="eyebrow light">Order summary</p><div><span>Garments</span><b>{formatGBP(subtotal)}</b></div><div><span>UK delivery</span><b>{subtotal >= 15000 ? "Complimentary" : "Calculated at checkout"}</b></div><div className="bag-total"><span>Total</span><strong>{formatGBP(subtotal)}</strong></div>
-      <p>Taxes, international delivery and duties are confirmed during checkout.</p>
-      <label><input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} /><span>I have checked every specification and agree to the <Link href="/legal/terms-and-conditions" target="_blank">terms</Link> and <Link href="/legal/returns-and-refunds" target="_blank">personalised-item returns notice</Link>.</span></label>
+      <p className="eyebrow light">Order summary</p><div><span>Items</span><b>{items.reduce((sum, item) => sum + item.quantity, 0)}</b></div>
+      <div className="bag-total"><span>Subtotal</span><strong>{subtotal === null ? "—" : formatGBP(subtotal)}</strong></div>
+      {catalogueError ? <p className="bag-error" role="alert">Current prices and stock could not be checked. <button type="button" className="bag-retry" onClick={refresh}>Try again</button></p>
+        : !catalogue ? <p role="status">Checking prices and stock…</p> : null}
+      {items.length > 12 && <p className="bag-error" role="alert">Checkout accepts up to 12 design and size combinations per order.</p>}
+      <p>Review the final total in Stripe before paying.</p>
+      <label><input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} /><span>I have checked every specification and agree to the <Link href="/legal/terms-and-conditions" target="_blank">terms</Link> and <Link href="/legal/returns-and-refunds" target="_blank">returns policy</Link>.</span></label>
       <label><input type="checkbox" checked={marketingConsent} onChange={(event) => setMarketingConsent(event.target.checked)} /><span>Send me occasional KALËTHON news. Optional.</span></label>
-      <button type="button" disabled={!termsAccepted || busy} onClick={checkout}>{busy ? "Opening secure checkout…" : "Continue to secure checkout"}</button>
+      <button type="button" disabled={!termsAccepted || !canCheckout || verifying || busy} onClick={checkout}>{busy ? "Opening secure checkout…" : "Continue to secure checkout"}</button>
       {message && <p className="bag-error" role="alert">{message}</p>}
       <small>Secure payment is completed with Stripe. Your selected colourway and size are attached to the order.</small>
     </aside>

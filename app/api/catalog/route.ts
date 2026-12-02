@@ -3,9 +3,11 @@ import { getPublishedCatalogue } from "@/db/commerce";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    return NextResponse.json({ products: await getPublishedCatalogue() }, { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } });
+    const cacheControl = new URL(request.url).searchParams.get("review") === "1"
+      ? "private, no-store" : "public, s-maxage=60, stale-while-revalidate=300";
+    return NextResponse.json({ products: await getPublishedCatalogue() }, { headers: { "Cache-Control": cacheControl } });
   } catch {
     return NextResponse.json(
       { products: [], databaseReady: false, reason: "The catalogue is temporarily unavailable." },

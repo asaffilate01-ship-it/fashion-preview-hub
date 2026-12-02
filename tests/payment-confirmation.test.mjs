@@ -18,6 +18,6 @@ test("checkout success is never accepted solely from the URL", () => {
   assert.ok(bag.includes("/api/checkout/confirmation"));
   assert.ok(bag.includes("result.verified === true"));
   const confirmation = bag.split('if (result.verified === true)')[1]?.split("} else")[0] ?? "";
-  assert.ok(confirmation.includes("clear()"));
+  assert.ok(confirmation.includes("removePurchased(saved)"));
   assert.ok(!bag.includes('if (status === "success") {\n        setCheckoutNotice("Payment received'));
 });

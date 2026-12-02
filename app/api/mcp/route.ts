@@ -16,14 +16,21 @@ export async function POST(request: Request) {
   const server = new McpServer({ name: "kalethon-catalogue", version: "1.0.0" });
   server.registerTool("search_catalogue", {
     description: "Search published KALËTHON merchandise by name, SKU, colour or material. Availability applies to the whole product. Listed sizes describe the design. Stock is pooled across sizes.",
-    inputSchema: { query: z.string().trim().min(1).max(100), limit: z.number().int().min(1).max(20).default(8) },
+    inputSchema: {
+      query: z.string().trim().min(1).max(100),
+      limit: z.number().int().min(1).max(20).default(8),
+      inStockOnly: z.boolean().optional().describe("Only return tracked products with positive available stock."),
+      maxPricePence: z.number().int().nonnegative().optional().describe("Inclusive maximum unit price in GBP pence."),
+    },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
-  }, async ({ query, limit }) => {
+  }, async ({ query, limit, inStockOnly, maxPricePence }) => {
     try {
       const products = await getPublishedCatalogue({ seed: false });
       const designs = new Map(featuredProducts.map((piece) => [piece.sku, piece]));
       const terms = query.toLowerCase().split(/\s+/);
       const matches = products.filter((product) => {
+        if (inStockOnly && (!product.tracked || product.available <= 0)) return false;
+        if (maxPricePence !== undefined && product.price > maxPricePence) return false;
         const piece = designs.get(product.sku);
         const fields = [product.name, product.category, product.sku, piece?.colour, piece?.material].join(" ").toLowerCase();
         return terms.every((term) => fields.includes(term));

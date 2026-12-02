@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function BagPage() {
   return <main className="bag-page">
     <SiteNavigation />
-    <section className="bag-heading"><p className="eyebrow">Your selection</p><h1>Chosen by you.<br/><em>Checked by you.</em></h1><p>Review every colourway, fit and size before secure checkout.</p></section>
+    <section className="bag-heading"><p className="eyebrow">Your selection</p><h1>Your <em>bag.</em></h1><p>Review every colourway, fit and size before secure checkout.</p></section>
     <BagClient />
   </main>;
 }
