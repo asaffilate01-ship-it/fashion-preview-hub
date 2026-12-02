@@ -18,6 +18,7 @@ export default function BagClient() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [checkoutNotice, setCheckoutNotice] = useState("");
+  const [cancelUnconfirmed, setCancelUnconfirmed] = useState(false);
   const [paid, setPaid] = useState(false);
   const [verifying, setVerifying] = useState(true);
   const [catalogue, setCatalogue] = useState<StorefrontProduct[] | null>(null);
@@ -36,7 +37,7 @@ export default function BagClient() {
   };
 
   useEffect(() => {
-    if (!ready || !hasItems) return;
+    if (!ready || !hasItems || verifying) return;
     const controller = new AbortController();
     fetch("/api/catalog?review=1", { signal: controller.signal, cache: "no-store" })
       .then(async (response) => {
@@ -46,7 +47,7 @@ export default function BagClient() {
         if (!controller.signal.aborted) setCatalogue(data.products);
       }).catch(() => { if (!controller.signal.aborted) setCatalogueError(true); });
     return () => controller.abort();
-  }, [ready, hasItems, attempt]);
+  }, [ready, hasItems, attempt, verifying]);
 
   useEffect(() => {
     if (!ready) return;
@@ -55,10 +56,45 @@ export default function BagClient() {
     const timer = window.setTimeout(() => {
       const params = new URLSearchParams(window.location.search);
       const status = params.get("checkout");
-      if (status !== "success") setVerifying(false);
+      if (status !== "success" && status !== "cancelled") setVerifying(false);
       if (status === "cancelled") {
-        setCheckoutNotice("Checkout was cancelled. Your pieces are still in the bag.");
-        window.history.replaceState({}, "", "/bag");
+        const token = params.get("token");
+        const key = `kalethon-cancel-${token}`;
+        let sessionId: string | null = null;
+        try { if (token) sessionId = sessionStorage.getItem(key); } catch { /* Tab storage may be unavailable. */ }
+        if (!sessionId) {
+          setCheckoutNotice("Your pieces are still in the bag. Any reserved stock becomes available when the checkout expires.");
+          setVerifying(false);
+          window.history.replaceState({}, "", "/bag");
+          return;
+        }
+        controller = new AbortController();
+        setCheckoutNotice("Closing checkout and refreshing availability…");
+        fetch("/api/checkout/cancel", {
+          method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
+          body: JSON.stringify({ sessionId, token }),
+        }).then(async (response) => {
+          if (!response.ok) throw new Error();
+          const { state } = await response.json();
+          if (controller?.signal.aborted) return;
+          if (state === "complete") {
+            window.location.replace(`/bag?checkout=success&session_id=${encodeURIComponent(sessionId)}`);
+            return;
+          }
+          if (state !== "cancelled") throw new Error();
+          try {
+            sessionStorage.removeItem(key);
+            sessionStorage.removeItem(`kalethon-checkout-${sessionId}`);
+          } catch { /* The server has already closed checkout. */ }
+          window.history.replaceState({}, "", "/bag");
+          setCheckoutNotice("Checkout cancelled. Your pieces are still in the bag and any reserved stock has been released.");
+          setVerifying(false);
+        }).catch(() => {
+          if (controller?.signal.aborted) return;
+          setCancelUnconfirmed(true);
+          setCheckoutNotice("We could not confirm cancellation. Refresh this page to try again. Your pieces are still in the bag.");
+          setVerifying(false);
+        });
         return;
       }
       if (status !== "success") return;
@@ -104,7 +140,7 @@ export default function BagClient() {
   }, [ready, removePurchased]);
 
   const checkout = async () => {
-    if (!termsAccepted || !canCheckout || verifying || busy) return;
+    if (!termsAccepted || !canCheckout || verifying || cancelUnconfirmed || busy) return;
     setBusy(true);
     setMessage("");
     try {
@@ -117,7 +153,10 @@ export default function BagClient() {
       if (response.status === 409) refresh();
       if (!response.ok || typeof data.url !== "string") throw new Error(data.message || "Secure checkout could not start.");
       if (typeof data.sessionId === "string") {
-        try { sessionStorage.setItem(`kalethon-checkout-${data.sessionId}`, JSON.stringify(items.map(({ id, quantity }) => ({ id, quantity })))); } catch { /* Preserve bag on return if storage is unavailable. */ }
+        try {
+          if (typeof data.cancelToken === "string") sessionStorage.setItem(`kalethon-cancel-${data.cancelToken}`, data.sessionId);
+          sessionStorage.setItem(`kalethon-checkout-${data.sessionId}`, JSON.stringify(items.map(({ id, quantity }) => ({ id, quantity }))));
+        } catch { /* Preserve bag on return if storage is unavailable. */ }
       }
       window.location.assign(data.url);
     } catch (error) {
@@ -148,9 +187,9 @@ export default function BagClient() {
       <p>Review the final total in Stripe before paying.</p>
       <label><input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} /><span>I have checked every specification and agree to the <Link href="/legal/terms-and-conditions" target="_blank">terms</Link> and <Link href="/legal/returns-and-refunds" target="_blank">returns policy</Link>.</span></label>
       <label><input type="checkbox" checked={marketingConsent} onChange={(event) => setMarketingConsent(event.target.checked)} /><span>Send me occasional KALËTHON news. Optional.</span></label>
-      <button type="button" disabled={!termsAccepted || !canCheckout || verifying || busy} onClick={checkout}>{busy ? "Opening secure checkout…" : "Continue to secure checkout"}</button>
+      <button type="button" disabled={!termsAccepted || !canCheckout || verifying || cancelUnconfirmed || busy} onClick={checkout}>{busy ? "Opening secure checkout…" : "Continue to secure checkout"}</button>
       {message && <p className="bag-error" role="alert">{message}</p>}
-      <small>Stock is reserved when secure checkout opens. Returning to the bag leaves that reservation in place until payment completes or the Stripe session expires.</small>
+      <small>Stock is reserved when secure checkout opens. Use the return link in Stripe to cancel checkout and release your pieces.</small>
     </aside>
   </section>;
 }

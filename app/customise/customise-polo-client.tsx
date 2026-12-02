@@ -748,6 +748,9 @@ export default function CustomisePoloClient() {
       });
       const data = await response.json();
       if (!response.ok || typeof data.url !== "string") throw new Error(data.message || "Secure checkout could not start.");
+      try {
+        if (typeof data.cancelToken === "string" && typeof data.sessionId === "string") sessionStorage.setItem(`kalethon-cancel-${data.cancelToken}`, data.sessionId);
+      } catch { /* Checkout can continue when tab storage is unavailable. */ }
       window.location.assign(data.url);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Secure checkout could not start.");
