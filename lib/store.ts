@@ -56,5 +56,5 @@ export function unitAmountFor(item: Pick<BagItem, "productId" | "sleeve" | "bran
 }
 
 export function formatGBP(amount: number) {
-  return new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 }).format(amount / 100);
+  return new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", minimumFractionDigits: amount % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 }).format(amount / 100);
 }

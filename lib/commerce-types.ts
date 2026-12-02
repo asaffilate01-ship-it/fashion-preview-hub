@@ -40,7 +40,6 @@ export type CommerceInventoryRow = {
 export type CommerceOrder = {
   id: string;
   orderNumber: string;
-  stripeSessionId: string;
   status: string;
   paymentStatus: string;
   fulfilmentStatus: string;

@@ -120,6 +120,9 @@ export async function POST(request: Request) {
     const items = submittedItems as BagItem[];
     const resolvedProducts = await Promise.all(items.map(resolveProduct));
     if (resolvedProducts.some((product) => !product)) return NextResponse.json({ message: "A product or selected colourway is not available. Please refresh your bag before checkout." }, { status: 409 });
+    if (items.some((item, index) => item.unitAmount !== undefined && item.unitAmount !== resolvedProducts[index]!.amount)) {
+      return NextResponse.json({ message: "A price has changed. Review the updated bag before continuing." }, { status: 409 });
+    }
     // Inventory belongs to the managed product, not each separate basket line.
     // Combine line quantities so splitting the same SKU cannot bypass the stock check.
     const requested = new Map<string, { quantity: number; available: number; tracked: boolean }>();
@@ -165,7 +168,7 @@ export async function POST(request: Request) {
     const stripeResponse = await fetch(stripe.endpoint, { method: "POST", headers: { ...stripe.headers, "Content-Type": "application/x-www-form-urlencoded" }, body: form });
     const data = await stripeResponse.json().catch(() => ({}));
     if (!stripeResponse.ok || typeof data.url !== "string") return NextResponse.json({ message: "Secure checkout could not start. Please try again." }, { status: 502 });
-    return NextResponse.json({ url: data.url });
+    return NextResponse.json({ url: data.url, sessionId: data.id });
   } catch {
     return NextResponse.json({ message: "Secure checkout could not read this order." }, { status: 400 });
   }
