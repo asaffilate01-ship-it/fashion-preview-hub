@@ -9,7 +9,9 @@ import {
   type BagItem,
   type CustomProductId,
 } from "@/lib/store";
-import { getCommerceProductForCheckout } from "@/db/commerce";
+import { recoverExpiredCheckoutStock } from "@/lib/recover-checkout-stock";
+import { stripeConnection } from "@/lib/stripe-connection";
+import { getCommerceProductForCheckout, reserveCheckoutStock } from "@/db/commerce";
 import { featuredProducts } from "@/lib/featured-products";
 import { rateLimitResponse } from "@/lib/rate-limit";
 
@@ -19,21 +21,6 @@ const sleeves = new Set<string>(storeSleeves);
 const brandingOptions = new Set<string>(storeBranding);
 const fits = new Set<string>(storeFits);
 const finishes = new Set<string>(storeFinishes);
-
-function stripeConnection(): { endpoint: string; headers: Record<string, string> } | null {
-  const secretKey = process.env.STRIPE_SECRET_KEY;
-  if (secretKey && /^(sk|rk)_(test|live)_/.test(secretKey)) {
-    return { endpoint: "https://api.stripe.com/v1/checkout/sessions", headers: { Authorization: `Bearer ${secretKey}` } };
-  }
-  const environment = process.env.PAYMENTS_ENVIRONMENT === "sandbox" ? "sandbox" : "live";
-  const connectionKey = environment === "sandbox" ? process.env.STRIPE_SANDBOX_API_KEY : process.env.STRIPE_LIVE_API_KEY;
-  const lovableKey = process.env.LOVABLE_API_KEY;
-  if (!connectionKey || !lovableKey) return null;
-  return {
-    endpoint: "https://connector-gateway.lovable.dev/stripe/v1/checkout/sessions",
-    headers: { Authorization: `Bearer ${connectionKey}`, "X-Connection-Api-Key": connectionKey, "Lovable-API-Key": lovableKey },
-  };
-}
 
 function storefrontOrigin(request: Request) {
   const configured = process.env.SITE_URL?.trim();
@@ -112,12 +99,14 @@ export async function POST(request: Request) {
   const stripe = stripeConnection();
   if (!stripe) return NextResponse.json({ code: "not_configured", message: "Secure checkout is temporarily unavailable while the live payment connection is completed." }, { status: 503 });
   try {
-    const body = await request.json() as Record<string, unknown>;
+    const body = await request.json().catch(() => null) as Record<string, unknown> | null;
+    if (!body || typeof body !== "object") return NextResponse.json({ message: "Invalid order." }, { status: 400 });
     const submittedItems = Array.isArray(body.items) ? body.items : [singleItem(body)];
     if (body.termsAccepted !== true || typeof body.marketingConsent !== "boolean" || submittedItems.length < 1 || submittedItems.length > 12 || !submittedItems.every(validItem)) {
       return NextResponse.json({ message: "The bag or garment specification was not valid." }, { status: 400 });
     }
     const items = submittedItems as BagItem[];
+    await recoverExpiredCheckoutStock(stripe);
     const resolvedProducts = await Promise.all(items.map(resolveProduct));
     if (resolvedProducts.some((product) => !product)) return NextResponse.json({ message: "A product or selected colourway is not available. Please refresh your bag before checkout." }, { status: 409 });
     if (items.some((item, index) => item.unitAmount !== undefined && item.unitAmount !== resolvedProducts[index]!.amount)) {
@@ -125,18 +114,24 @@ export async function POST(request: Request) {
     }
     // Inventory belongs to the managed product, not each separate basket line.
     // Combine line quantities so splitting the same SKU cannot bypass the stock check.
-    const requested = new Map<string, { quantity: number; available: number; tracked: boolean }>();
+    const requested = new Map<string, { quantity: number; available: number; tracked: boolean; price: number }>();
     for (let index = 0; index < items.length; index += 1) {
       const product = resolvedProducts[index]!;
       const existing = requested.get(product.sku);
-      requested.set(product.sku, { quantity: (existing?.quantity ?? 0) + items[index].quantity, available: product.available, tracked: product.tracked });
+      requested.set(product.sku, { quantity: (existing?.quantity ?? 0) + items[index].quantity, available: product.available, tracked: product.tracked, price: product.amount });
     }
     if ([...requested.values()].some((item) => item.tracked && item.quantity > item.available)) {
       return NextResponse.json({ message: "There is not enough stock for the quantities in your bag. Please reduce the quantity." }, { status: 409 });
     }
+    const holds = Array.from(requested, ([sku, line]) => ({ sku, ...line })).filter((line) => line.tracked);
+    if (holds.length && !process.env.STRIPE_WEBHOOK_SECRET) {
+      return NextResponse.json({ message: "Checkout is temporarily unavailable." }, { status: 503 });
+    }
     const origin = storefrontOrigin(request);
     const form = new URLSearchParams();
     form.set("mode", "payment");
+    const expiresAt = Math.floor(Date.now() / 1000) + 31 * 60;
+    if (holds.length) form.set("expires_at", String(expiresAt));
     form.set("success_url", `${origin}/bag?checkout=success&session_id={CHECKOUT_SESSION_ID}`);
     form.set("cancel_url", `${origin}/bag?checkout=cancelled`);
     form.set("submit_type", "pay");
@@ -167,9 +162,19 @@ export async function POST(request: Request) {
     form.set("payment_intent_data[metadata][order_source]", "kalethon.com");
     const stripeResponse = await fetch(stripe.endpoint, { method: "POST", headers: { ...stripe.headers, "Content-Type": "application/x-www-form-urlencoded" }, body: form });
     const data = await stripeResponse.json().catch(() => ({}));
-    if (!stripeResponse.ok || typeof data.url !== "string") return NextResponse.json({ message: "Secure checkout could not start. Please try again." }, { status: 502 });
+    if (!stripeResponse.ok || typeof data.url !== "string" || typeof data.id !== "string") return NextResponse.json({ message: "Secure checkout could not start. Please try again." }, { status: 502 });
+    try {
+      await reserveCheckoutStock(data.id, expiresAt, holds);
+    } catch (error) {
+      // The session URL has not been sent to the shopper. Close it when possible.
+      await fetch(`${stripe.endpoint}/${encodeURIComponent(data.id)}/expire`, { method: "POST", headers: stripe.headers }).catch(() => undefined);
+      if (error instanceof Error && error.message.includes("checkout_stock_available")) {
+        return NextResponse.json({ message: "Stock or pricing changed during checkout. Please review your bag." }, { status: 409 });
+      }
+      return NextResponse.json({ message: "Unable to reserve your pieces. Please try again." }, { status: 503 });
+    }
     return NextResponse.json({ url: data.url, sessionId: data.id });
   } catch {
-    return NextResponse.json({ message: "Secure checkout could not read this order." }, { status: 400 });
+    return NextResponse.json({ message: "Secure checkout is temporarily unavailable." }, { status: 503 });
   }
 }

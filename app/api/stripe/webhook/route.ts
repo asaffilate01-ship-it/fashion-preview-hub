@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { recordPaidStripeOrder } from "@/db/commerce";
+import { stripeConnection } from "@/lib/stripe-connection";
+import { recordPaidStripeOrder, releaseCheckoutStock } from "@/db/commerce";
 
 type StripeLineItem = {
   id?: string;
@@ -62,12 +63,12 @@ function formatMoney(amount = 0, currency = "gbp") {
   return new Intl.NumberFormat("en-GB", { style: "currency", currency: currency.toUpperCase() }).format(amount / 100);
 }
 
-async function retrieveSession(sessionId: string, secretKey: string): Promise<StripeSession> {
+async function retrieveSession(sessionId: string, stripe: NonNullable<ReturnType<typeof stripeConnection>>): Promise<StripeSession> {
   const query = new URLSearchParams();
   query.append("expand[]", "line_items");
   query.append("expand[]", "line_items.data.price.product");
-  const response = await fetch(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}?${query}`, {
-    headers: { Authorization: `Bearer ${secretKey}` },
+  const response = await fetch(`${stripe.endpoint}/${encodeURIComponent(sessionId)}?${query}`, {
+    headers: stripe.headers,
   });
   if (!response.ok) throw new Error("Unable to retrieve the paid Stripe session");
   const session = await response.json() as StripeSession;
@@ -78,8 +79,8 @@ async function retrieveSession(sessionId: string, secretKey: string): Promise<St
     if (hasMore && !cursor) throw new Error("Missing Stripe line item cursor");
     const pageQuery = new URLSearchParams({ limit: "100", "expand[]": "data.price.product" });
     if (cursor) pageQuery.set("starting_after", cursor);
-    const page = await fetch(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}/line_items?${pageQuery}`, {
-      headers: { Authorization: `Bearer ${secretKey}` }, cache: "no-store",
+    const page = await fetch(`${stripe.endpoint}/${encodeURIComponent(sessionId)}/line_items?${pageQuery}`, {
+      headers: stripe.headers, cache: "no-store",
     });
     if (!page.ok) throw new Error("Unable to retrieve Stripe line items");
     const payload = await page.json() as { data: StripeLineItem[]; has_more: boolean };
@@ -124,8 +125,8 @@ async function notifyOrder(session: StripeSession) {
 
 export async function POST(request: Request) {
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
-  const stripeSecret = process.env.STRIPE_SECRET_KEY;
-  if (!webhookSecret || !stripeSecret) return NextResponse.json({ message: "Stripe webhook is not configured." }, { status: 503 });
+  const stripe = stripeConnection();
+  if (!webhookSecret || !stripe) return NextResponse.json({ message: "Stripe webhook is not configured." }, { status: 503 });
 
   const payload = await request.text();
   const signature = request.headers.get("stripe-signature");
@@ -134,11 +135,16 @@ export async function POST(request: Request) {
   }
 
   const event = JSON.parse(payload) as StripeEvent;
+  if (["checkout.session.expired", "checkout.session.async_payment_failed"].includes(event.type)) {
+    const sessionId = event.data?.object?.id;
+    if (!sessionId) return NextResponse.json({ message: "Stripe session is missing." }, { status: 400 });
+    await releaseCheckoutStock(sessionId);
+  }
   if (["checkout.session.completed", "checkout.session.async_payment_succeeded"].includes(event.type)) {
     const sessionId = event.data?.object?.id;
     if (!sessionId) return NextResponse.json({ message: "Stripe session is missing." }, { status: 400 });
-    const session = await retrieveSession(sessionId, stripeSecret);
-    if (session.payment_status === "paid") {
+    const session = await retrieveSession(sessionId, stripe);
+    if (session.payment_status === "paid" || session.payment_status === "no_payment_required") {
       await recordPaidStripeOrder(event.id, event.type, session);
       await notifyOrder(session);
     }

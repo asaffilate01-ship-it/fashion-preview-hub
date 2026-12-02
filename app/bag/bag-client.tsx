@@ -150,7 +150,7 @@ export default function BagClient() {
       <label><input type="checkbox" checked={marketingConsent} onChange={(event) => setMarketingConsent(event.target.checked)} /><span>Send me occasional KALËTHON news. Optional.</span></label>
       <button type="button" disabled={!termsAccepted || !canCheckout || verifying || busy} onClick={checkout}>{busy ? "Opening secure checkout…" : "Continue to secure checkout"}</button>
       {message && <p className="bag-error" role="alert">{message}</p>}
-      <small>Secure payment is completed with Stripe. Your selected colourway and size are attached to the order.</small>
+      <small>Stock is reserved when secure checkout opens. Returning to the bag leaves that reservation in place until payment completes or the Stripe session expires.</small>
     </aside>
   </section>;
 }

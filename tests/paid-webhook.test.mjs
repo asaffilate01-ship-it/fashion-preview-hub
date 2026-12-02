@@ -8,6 +8,7 @@ test("signed checkout events include later line items and reuse receipt keys for
   const sessionId = "cs_test_paginated123";
   const receipts = [];
   const orders = [];
+  const releases = [];
   const fetch = async (input, options) => {
     const url = new URL(input);
     if (url.hostname === "api.resend.com") {
@@ -27,12 +28,13 @@ test("signed checkout events include later line items and reuse receipt keys for
   const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const route = {};
   const dependencies = {
+    "@/lib/stripe-connection": { stripeConnection: () => ({ endpoint: "https://api.stripe.com/v1/checkout/sessions", headers: {} }) },
     "next/server": { NextResponse: Response },
-    "@/db/commerce": { recordPaidStripeOrder: (_id, _type, session) => orders.push(session.line_items.data) },
+    "@/db/commerce": { releaseCheckoutStock: (id) => releases.push(id), recordPaidStripeOrder: (_id, _type, session) => orders.push(session.line_items.data) },
   };
   const env = { STRIPE_SECRET_KEY: "test", STRIPE_WEBHOOK_SECRET: "test", RESEND_API_KEY: "test", ORDER_EMAIL_FROM: "orders@example.test" };
   new Function("require", "exports", "fetch", "process", js)((key) => dependencies[key], route, fetch, { env });
-  for (const [i, type] of ["checkout.session.completed", "checkout.session.async_payment_succeeded"].entries()) {
+  for (const [i, type] of ["checkout.session.completed", "checkout.session.async_payment_succeeded", "checkout.session.expired", "checkout.session.async_payment_failed"].entries()) {
     const body = JSON.stringify({ type, id: "evt_" + i, data: { object: { id: sessionId } } });
     const timestamp = Math.floor(Date.now() / 1000);
     const signature = createHmac("sha256", env.STRIPE_WEBHOOK_SECRET).update(timestamp + "." + body).digest("hex");
@@ -42,6 +44,7 @@ test("signed checkout events include later line items and reuse receipt keys for
     assert.equal(response.status, 200);
   }
   assert.deepEqual(orders.map((items) => items.map(({ id }) => id)), [["li_1","li_2"],["li_1","li_2"]]);
+  assert.deepEqual(releases, [sessionId, sessionId]);
   assert.deepEqual(receipts.slice(0, 2), receipts.slice(2));
   assert.equal(new Set(receipts).size, 2);
 });

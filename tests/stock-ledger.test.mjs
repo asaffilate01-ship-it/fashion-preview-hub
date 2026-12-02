@@ -13,6 +13,7 @@ function commerceFixture() {
       function bound(args) {
         return {
           first: () => stmt.get(...args),
+          all: () => ({ results: stmt.all(...args) }),
           run: () => ({ meta: stmt.run(...args) }),
           bind: (...values) => bound(values),
         };
@@ -63,6 +64,40 @@ test("stock ledger respects reserves, allocates each sale once and tolerates dup
     assert.deepEqual(quantities.map((row) => row.stock_on_hand), [2,3]);
     assert.equal(sql.prepare("SELECT SUM(quantity) AS n FROM commerce_inventory_movements WHERE movement_type='sale'").get().n, -4);
     assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM commerce_order_items").get().n, 1);
+  } finally {
+    sql.close();
+  }
+});
+
+test("checkout reservations are atomic across competing sessions and across a multi-item bag", async () => {
+  const { sql, commerce } = commerceFixture();
+  try {
+    await commerce.seedCommerceCatalogue();
+    const sku = "KAL-POLO-BONE";
+    const inv = "inv-court-polo-bone";
+    const line = { sku, price: 8500, quantity: 2 };
+    const stock = () => sql.prepare("SELECT stock_on_hand AS hand, stock_reserved AS held FROM commerce_inventory WHERE id=?").get(inv);
+    await commerce.adjustCommerceInventory(inv, 2);
+    const reserve = (id, lines) => commerce.reserveCheckoutStock(id, 1, lines);
+    await assert.rejects(reserve("abandoned", [line, { sku: "missing", price: 20, quantity: 1 }]), /checkout_stock_available/);
+    assert.equal(stock().held, 0);
+    const competing = await Promise.allSettled(["a","b"].map((id) => reserve(id, [line])));
+    assert.equal(competing.filter((entry) => entry.status === "fulfilled").length, 1);
+    assert.equal(stock().held, 2);
+    const [winner] = await commerce.claimOverdueCheckoutSessions();
+    assert.deepEqual(await commerce.claimOverdueCheckoutSessions(), []);
+    await commerce.releaseCheckoutStock(winner);
+    await commerce.releaseCheckoutStock(winner);
+    assert.equal(stock().hand, 2);
+    assert.equal(stock().held, 0);
+    await reserve("paid", [line]);
+    const session = { id: "paid", line_items: { data: [{ quantity: 2, price: { product: { metadata: { sku } } } }] } };
+    await commerce.recordPaidStripeOrder("evt1", "completed", session);
+    await commerce.recordPaidStripeOrder("evt2", "completed", session);
+    await commerce.releaseCheckoutStock("paid");
+    assert.equal(stock().hand, 0);
+    assert.equal(stock().held, 0);
+    assert.equal(sql.prepare("SELECT SUM(quantity) AS n FROM commerce_inventory_movements WHERE movement_type='sale'").get().n, -2);
   } finally {
     sql.close();
   }

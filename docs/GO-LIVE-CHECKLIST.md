@@ -16,7 +16,7 @@
 1. Deploy the latest tested `main` commit to the production host used by `kalethon.com`.
 2. Provision the `DB` D1 binding and apply `drizzle/0000_stormy_nekra.sql`.
 3. Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` in the production host.
-4. Add the Stripe webhook endpoint `https://kalethon.com/api/stripe/webhook` for `checkout.session.completed` and `checkout.session.async_payment_succeeded`.
+4. Add the Stripe webhook endpoint `https://kalethon.com/api/stripe/webhook` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.expired` and `checkout.session.async_payment_failed`.
 5. Set `RESEND_API_KEY`; verify `kalethon.com` in Resend so `orders@kalethon.com` can send to customers and `hello@kalethon.com`.
 6. Set `FASHN_API_KEY` and complete one real mobile and desktop try-on.
 7. Set `ADMIN_EMAILS=hello@kalethon.com` and verify the production identity headers/sign-in flow before entering stock.

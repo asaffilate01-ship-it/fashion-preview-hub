@@ -162,6 +162,68 @@ export async function createCommerceQuestion(input: { customerName: string; cust
   await database.prepare("INSERT INTO commerce_questions (id, customer_name, customer_email, order_number, subject, message, status, priority, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'open', 'normal', ?, ?)").bind(crypto.randomUUID(), name, email, input.orderNumber?.trim().slice(0, 80) || null, subject, message, now, now).run();
 }
 
+export async function claimOverdueCheckoutSessions() {
+  const database = await db();
+  const now = Math.floor(Date.now() / 1000);
+  const result = await database.prepare(`
+    UPDATE commerce_checkout_requests SET next_check_at = ?
+    WHERE session_id IN (
+      SELECT session_id FROM commerce_checkout_requests WHERE expires_at <= ? AND next_check_at <= ?
+      GROUP BY session_id ORDER BY MIN(next_check_at), MIN(expires_at) LIMIT 4
+    ) RETURNING session_id AS id
+  `).bind(now + 300, now, now).all<{ id: string }>();
+  return [...new Set(rows(result).map(({ id }) => id))];
+}
+
+export async function reserveCheckoutStock(sessionId: string, expiresAt: number, lines: { sku: string; quantity: number; price: number }[]) {
+  if (!lines.length) return;
+  const database = await db();
+  const statements: D1PreparedStatement[] = [];
+  for (const { sku, quantity, price } of lines) {
+    // A failed named constraint rolls back the entire D1 batch, including earlier SKUs.
+    statements.push(database.prepare(`
+      INSERT INTO commerce_checkout_requests (session_id, sku, expires_at, quantity)
+      SELECT ?, ?, ?, CASE WHEN COALESCE(SUM(MAX(0, i.stock_on_hand - i.stock_reserved)), 0) >= ? THEN ? ELSE 0 END
+      FROM commerce_inventory i JOIN commerce_products p ON p.id = i.product_id
+      WHERE p.sku = ? AND p.active = 1 AND p.track_inventory = 1 AND p.price = ?
+    `).bind(sessionId, sku, expiresAt, quantity, quantity, sku, price));
+    statements.push(database.prepare(`
+      WITH stock AS (
+        SELECT i.id, i.stock_on_hand - i.stock_reserved AS available,
+          COALESCE(SUM(i.stock_on_hand - i.stock_reserved) OVER (
+            ORDER BY i.id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
+          ), 0) AS prior
+        FROM commerce_inventory i JOIN commerce_products p ON p.id = i.product_id
+        WHERE p.sku = ? AND i.stock_on_hand > i.stock_reserved
+      )
+      INSERT INTO commerce_checkout_allocations (session_id, inventory_id, quantity)
+      SELECT ?, id, MIN(available, ? - prior) FROM stock WHERE prior < ?
+    `).bind(sku, sessionId, quantity, quantity));
+  }
+  statements.push(database.prepare(`
+    UPDATE commerce_inventory SET stock_reserved = stock_reserved + a.quantity, updated_at = ?
+    FROM commerce_checkout_allocations a WHERE a.session_id = ? AND a.inventory_id = commerce_inventory.id
+  `).bind(new Date().toISOString(), sessionId));
+  await database.batch(statements);
+}
+
+function endReservation(database: D1Database, sessionId: string, paid: boolean, now: string) {
+  return [
+    database.prepare(`
+      UPDATE commerce_inventory SET stock_reserved = stock_reserved - a.quantity,
+        stock_on_hand = stock_on_hand - ? * a.quantity, updated_at = ?
+      FROM commerce_checkout_allocations a WHERE a.session_id = ? AND a.inventory_id = commerce_inventory.id
+    `).bind(paid ? 1 : 0, now, sessionId),
+    database.prepare("DELETE FROM commerce_checkout_allocations WHERE session_id = ?").bind(sessionId),
+    database.prepare("DELETE FROM commerce_checkout_requests WHERE session_id = ?").bind(sessionId),
+  ];
+}
+
+export async function releaseCheckoutStock(sessionId: string) {
+  const database = await db();
+  await database.batch(endReservation(database, sessionId, false, new Date().toISOString()));
+}
+
 type PaidSession = {
   id: string;
   amount_total?: number;
@@ -208,7 +270,8 @@ export async function recordPaidStripeOrder(eventId: string, eventType: string, 
           INSERT INTO commerce_inventory_movements (id, inventory_id, movement_type, quantity, reference, note, created_at)
           SELECT ? || '/' || id, id, 'sale', -MIN(available, ? - prior), ?, ?, ?
           FROM stock WHERE prior < ?
-        `).bind(product.id, itemId, quantity, itemId, orderNumber, now, quantity),
+            AND NOT EXISTS (SELECT 1 FROM commerce_checkout_requests WHERE session_id = ? AND sku = ?)
+        `).bind(product.id, itemId, quantity, itemId, orderNumber, now, quantity, session.id, sku),
         database.prepare(`
           UPDATE commerce_inventory AS i SET stock_on_hand = stock_on_hand + (
             SELECT quantity FROM commerce_inventory_movements WHERE id = ? || '/' || i.id
@@ -220,6 +283,11 @@ export async function recordPaidStripeOrder(eventId: string, eventType: string, 
       );
     }
   }
+  statements.push(database.prepare(`
+    INSERT INTO commerce_inventory_movements (id, inventory_id, movement_type, quantity, reference, note, created_at)
+    SELECT ? || '/' || inventory_id, inventory_id, 'sale', -quantity, ?, ?, ?
+    FROM commerce_checkout_allocations WHERE session_id = ?
+  `).bind(orderId, orderId, orderNumber, now, session.id), ...endReservation(database, session.id, true, now));
   try {
     await database.batch(statements);
   } catch (error) {

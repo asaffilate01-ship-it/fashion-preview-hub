@@ -6,7 +6,7 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf
 
 test("checkout confirmation verifies status with Stripe server-side", () => {
   const endpoint = read("app/api/checkout/confirmation/route.ts");
-  assert.ok(endpoint.includes("api.stripe.com/v1/checkout/sessions/"));
+  assert.ok(endpoint.includes("stripe.endpoint"));
   assert.ok(endpoint.includes('session.payment_status === "paid"'));
   assert.ok(endpoint.includes('session.status === "complete"'));
   assert.ok(endpoint.includes('"Cache-Control": "no-store"'));
