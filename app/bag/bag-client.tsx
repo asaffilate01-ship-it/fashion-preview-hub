@@ -19,6 +19,8 @@ export default function BagClient() {
   const [message, setMessage] = useState("");
   const [checkoutNotice, setCheckoutNotice] = useState("");
   const [cancelUnconfirmed, setCancelUnconfirmed] = useState(false);
+  const [paymentPending, setPaymentPending] = useState(false);
+  const [paymentAttempt, setPaymentAttempt] = useState(0);
   const [paid, setPaid] = useState(false);
   const [verifying, setVerifying] = useState(true);
   const [catalogue, setCatalogue] = useState<StorefrontProduct[] | null>(null);
@@ -55,7 +57,13 @@ export default function BagClient() {
     // Schedule state transitions in an external callback so effect setup remains pure.
     const timer = window.setTimeout(() => {
       const params = new URLSearchParams(window.location.search);
-      const status = params.get("checkout");
+      let status = params.get("checkout");
+      let sessionId = params.get("session_id");
+      const pendingKey = "kalethon-pending-payment";
+      if (!status) {
+        try { sessionId = sessionStorage.getItem(pendingKey); } catch { /* The return URL still works without storage. */ }
+        if (sessionId) status = "success";
+      }
       if (status !== "success" && status !== "cancelled") setVerifying(false);
       if (status === "cancelled") {
         const token = params.get("token");
@@ -98,20 +106,21 @@ export default function BagClient() {
         return;
       }
       if (status !== "success") return;
-      const sessionId = params.get("session_id");
-      if (!sessionId) {
+      if (!sessionId || !/^cs_(?:live|test)_[a-zA-Z0-9]{8,200}$/.test(sessionId)) {
         setVerifying(false);
         setCheckoutNotice("We could not verify this checkout. Your bag is unchanged.");
         window.history.replaceState({}, "", "/bag");
         return;
       }
       controller = new AbortController();
+      try { sessionStorage.setItem(pendingKey, sessionId); } catch { /* Keep the return URL for refresh. */ }
+      setVerifying(true);
       setCheckoutNotice("Checking your payment with Stripe…");
       fetch(`/api/checkout/confirmation?session_id=${encodeURIComponent(sessionId)}`, {
         signal: controller.signal, cache: "no-store",
       }).then(async (response) => {
         if (!response.ok) throw new Error("Payment verification unavailable");
-        const result = await response.json() as { verified?: boolean };
+        const result = await response.json() as { verified?: boolean; state?: string };
         if (controller?.signal.aborted) return;
         if (result.verified === true) {
           setPaid(true);
@@ -124,23 +133,35 @@ export default function BagClient() {
             }
           } catch { /* Payment is verified even when tab storage is unavailable. */ }
           setCheckoutNotice("Payment verified. Your KALËTHON order confirmation is being processed.");
+        } else if (result.state === "unsuccessful") {
+          setCheckoutNotice("Payment did not complete. Review your bag before starting another checkout.");
         } else {
-          setCheckoutNotice("Payment is not yet confirmed. Your bag has been kept intact.");
+          setPaymentPending(true);
+          setCheckoutNotice("Your payment is awaiting confirmation. You can check its status again here.");
+          return;
         }
+        try {
+          sessionStorage.removeItem(pendingKey);
+          sessionStorage.removeItem(`kalethon-checkout-${sessionId}`);
+        } catch { /* Stripe has confirmed the outcome. */ }
+        setPaymentPending(false);
+        window.history.replaceState({}, "", "/bag");
       }).catch(() => {
-        if (!controller?.signal.aborted) setCheckoutNotice("We could not verify payment yet. Your bag is unchanged. Check your email or contact support before attempting another payment.");
+        if (controller?.signal.aborted) return;
+        setPaymentPending(true);
+        setCheckoutNotice("We could not reach payment confirmation. Your bag is saved. Check the payment status again before paying.");
       }).finally(() => {
-        if (!controller?.signal.aborted) { setVerifying(false); window.history.replaceState({}, "", "/bag"); }
+        if (!controller?.signal.aborted) setVerifying(false);
       });
     }, 0);
     return () => {
       window.clearTimeout(timer);
       controller?.abort();
     };
-  }, [ready, removePurchased]);
+  }, [ready, removePurchased, paymentAttempt]);
 
   const checkout = async () => {
-    if (!termsAccepted || !canCheckout || verifying || cancelUnconfirmed || busy) return;
+    if (!termsAccepted || !canCheckout || verifying || cancelUnconfirmed || paymentPending || busy) return;
     setBusy(true);
     setMessage("");
     try {
@@ -165,8 +186,15 @@ export default function BagClient() {
     }
   };
 
+  const paymentNotice = checkoutNotice && <>
+    <p className="bag-success" role="status">{checkoutNotice}</p>
+    {paymentPending && <button type="button" className="bag-retry" disabled={verifying} onClick={() => {
+      setVerifying(true);
+      setPaymentAttempt((value) => value + 1);
+    }}>{verifying ? "Checking payment…" : "Check payment status"}</button>}
+  </>;
   if (!ready) return <section className="bag-shell"><p>Preparing your bag…</p></section>;
-  if (items.length === 0) return <section className="bag-empty"><span>0</span>{checkoutNotice && <p className="bag-success" role="status">{checkoutNotice}</p>}<h2>{paid ? "Order received." : "Your bag is empty."}</h2><p>Choose a finished colourway and size from the collection.</p><Link href="/#pieces">Shop KALËTHON clothing ↗</Link></section>;
+  if (items.length === 0) return <section className="bag-empty"><span>0</span>{paymentNotice}<h2>{paid ? "Order received." : "Your bag is empty."}</h2><p>Choose a finished colourway and size from the collection.</p><Link href="/#pieces">Shop KALËTHON clothing ↗</Link></section>;
 
   return <section className="bag-shell">
     <div className="bag-items">
@@ -178,7 +206,7 @@ export default function BagClient() {
       </article>)}
     </div>
     <aside className="bag-summary">
-      {checkoutNotice && <p className="bag-success" role="status">{checkoutNotice}</p>}
+      {paymentNotice}
       <p className="eyebrow light">Order summary</p><div><span>Items</span><b>{items.reduce((sum, item) => sum + item.quantity, 0)}</b></div>
       <div className="bag-total"><span>Subtotal</span><strong>{subtotal === null ? "—" : formatGBP(subtotal)}</strong></div>
       {catalogueError ? <p className="bag-error" role="alert">Current prices and stock could not be checked. <button type="button" className="bag-retry" onClick={refresh}>Try again</button></p>
@@ -187,7 +215,7 @@ export default function BagClient() {
       <p>Review the final total in Stripe before paying.</p>
       <label><input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} /><span>I have checked every specification and agree to the <Link href="/legal/terms-and-conditions" target="_blank">terms</Link> and <Link href="/legal/returns-and-refunds" target="_blank">returns policy</Link>.</span></label>
       <label><input type="checkbox" checked={marketingConsent} onChange={(event) => setMarketingConsent(event.target.checked)} /><span>Send me occasional KALËTHON news. Optional.</span></label>
-      <button type="button" disabled={!termsAccepted || !canCheckout || verifying || cancelUnconfirmed || busy} onClick={checkout}>{busy ? "Opening secure checkout…" : "Continue to secure checkout"}</button>
+      <button type="button" disabled={!termsAccepted || !canCheckout || verifying || cancelUnconfirmed || paymentPending || busy} onClick={checkout}>{busy ? "Opening secure checkout…" : "Continue to secure checkout"}</button>
       {message && <p className="bag-error" role="alert">{message}</p>}
       <small>Stock is reserved when secure checkout opens. Use the return link in Stripe to cancel checkout and release your pieces.</small>
     </aside>

@@ -21,3 +21,41 @@ test("checkout success is never accepted solely from the URL", () => {
   assert.ok(confirmation.includes("removePurchased(saved)"));
   assert.ok(!bag.includes('if (status === "success") {\n        setCheckoutNotice("Payment received'));
 });
+
+test("confirmation distinguishes pending payments, terminal failures and verified success", async () => {
+  const ts = (await import("typescript")).default;
+  const js = ts.transpileModule(read("app/api/checkout/confirmation/route.ts"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const id = "cs_test_return123";
+  const request = new Request("https://example.test/api/checkout/confirmation?session_id=" + id);
+  const deps = {
+    "next/server": { NextResponse: Response },
+    "@/lib/rate-limit": { rateLimitResponse: () => null },
+    "@/lib/stripe-connection": { stripeConnection: () => ({ endpoint: "https://stripe.example/sessions", headers: {} }) },
+  };
+  const route = {};
+  let session;
+  const fetch = async (url) => {
+    assert.equal(new URL(url).searchParams.get("expand[]"), "payment_intent");
+    return Response.json(session);
+  };
+  new Function("exports", "require", "fetch", js)(route, (key) => deps[key], fetch);
+  for (const [status, payment, intent, state] of [
+    ["complete", "paid", "succeeded", "paid"],
+    ["complete", "no_payment_required", null, "paid"],
+    ["complete", "unpaid", "processing", "pending"],
+    ["complete", "unpaid", null, "pending"],
+    ["complete", "unpaid", "requires_payment_method", "unsuccessful"],
+    ["complete", "unpaid", "canceled", "unsuccessful"],
+    ["open", "unpaid", "requires_payment_method", "pending"],
+    ["expired", "unpaid", null, "unsuccessful"],
+  ]) {
+    session = { id, status, payment_status: payment, payment_intent: intent && { status: intent } };
+    const response = await route.GET(request);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { verified: state === "paid", state });
+  }
+  session = { id: "unexpected", status: "complete", payment_status: "paid" };
+  assert.equal((await route.GET(request)).status, 502);
+});
