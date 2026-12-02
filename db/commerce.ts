@@ -49,7 +49,15 @@ export async function getCommerceOverview(sections: readonly AdminSection[]): Pr
   const [productsResult, inventoryResult, ordersResult, questionsResult, metrics, salesResult, movementResult] = await Promise.all([
     sections.includes("products") ? database.prepare("SELECT id, sku, slug, name, category, product_type AS productType, description, image, price, compare_at_price AS compareAtPrice, cost, active, featured, track_inventory AS trackInventory, created_at AS createdAt, updated_at AS updatedAt FROM commerce_products ORDER BY active DESC, category, name").all<CommerceProduct>() : null,
     sections.includes("inventory") ? database.prepare("SELECT i.id, i.product_id AS productId, p.name AS productName, i.sku, i.option_name AS optionName, i.size, i.colour, i.stock_on_hand AS stockOnHand, i.stock_reserved AS stockReserved, (i.stock_on_hand - i.stock_reserved) AS available, i.reorder_point AS reorderPoint, i.updated_at AS updatedAt FROM commerce_inventory i JOIN commerce_products p ON p.id = i.product_id ORDER BY available ASC, p.name").all<CommerceInventoryRow>() : null,
-    sections.includes("orders") ? database.prepare("SELECT id, order_number AS orderNumber, status, payment_status AS paymentStatus, fulfilment_status AS fulfilmentStatus, customer_name AS customerName, customer_email AS customerEmail, currency, subtotal, shipping, tax, total, created_at AS createdAt, updated_at AS updatedAt FROM commerce_orders ORDER BY created_at DESC LIMIT 100").all<CommerceOrder>() : null,
+    sections.includes("orders") ? database.prepare(`
+      SELECT id, order_number AS orderNumber, status, payment_status AS paymentStatus, fulfilment_status AS fulfilmentStatus,
+        COALESCE((SELECT id FROM commerce_order_changes WHERE order_id = commerce_orders.id AND field = 'status'
+          ORDER BY rowid DESC LIMIT 1), '') AS statusRevision,
+        COALESCE((SELECT id FROM commerce_order_changes WHERE order_id = commerce_orders.id AND field = 'fulfilmentStatus'
+          ORDER BY rowid DESC LIMIT 1), '') AS fulfilmentRevision,
+        customer_name AS customerName, customer_email AS customerEmail, currency, subtotal, shipping, tax, total,
+        created_at AS createdAt, updated_at AS updatedAt FROM commerce_orders ORDER BY created_at DESC LIMIT 100
+    `).all<CommerceOrder>() : null,
     sections.includes("questions") ? database.prepare("SELECT id, customer_name AS customerName, customer_email AS customerEmail, order_number AS orderNumber, subject, message, status, priority, created_at AS createdAt, updated_at AS updatedAt FROM commerce_questions ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END, created_at DESC LIMIT 100").all<CommerceQuestion>() : null,
     sections.includes("overview") ? database.prepare("SELECT COALESCE(SUM(CASE WHEN created_at >= datetime('now','-30 days') AND payment_status = 'paid' THEN total ELSE 0 END),0) AS revenue30, SUM(CASE WHEN created_at >= datetime('now','-30 days') AND payment_status = 'paid' THEN 1 ELSE 0 END) AS orders30, SUM(CASE WHEN status NOT IN ('completed','cancelled') THEN 1 ELSE 0 END) AS openOrders FROM commerce_orders").first<{ revenue30: number; orders30: number; openOrders: number }>() : null,
     sections.includes("overview") ? database.prepare("SELECT substr(created_at,1,10) AS date, SUM(total) AS revenue, COUNT(*) AS orders FROM commerce_orders WHERE created_at >= datetime('now','-30 days') AND payment_status = 'paid' GROUP BY substr(created_at,1,10) ORDER BY date").all<{ date: string; revenue: number; orders: number }>() : null,
@@ -135,12 +143,26 @@ export async function adjustCommerceInventory(inventoryId: string, quantity: num
   if (!movement.meta?.changes) throw new Error("Stock could not be adjusted. Refresh inventory and check the available quantity.");
 }
 
-export async function updateCommerceOrder(id: string, status: string, fulfilmentStatus: string) {
-  const allowedStatuses = new Set(["new", "confirmed", "in_production", "completed", "cancelled", "refunded"]);
-  const allowedFulfilment = new Set(["unfulfilled", "processing", "packed", "shipped", "delivered", "returned"]);
-  if (!allowedStatuses.has(status) || !allowedFulfilment.has(fulfilmentStatus)) throw new Error("Order status is not valid.");
+export async function updateCommerceOrder(id: string, field: string, previous: string, value: string, revision: string, actor: string) {
+  if (field !== "status" && field !== "fulfilmentStatus") throw new Error("Invalid order field.");
+  const column = field === "status" ? "status" : "fulfilment_status";
+  const allowed = field === "status"
+    ? ["new", "confirmed", "in_production", "completed", "cancelled", "refunded"]
+    : ["unfulfilled", "processing", "packed", "shipped", "delivered", "returned"];
+  if (!allowed.includes(value) || !allowed.includes(previous) || previous === value) throw new Error("Invalid status change.");
   const database = await db();
-  await database.prepare("UPDATE commerce_orders SET status = ?, fulfilment_status = ?, updated_at = ? WHERE id = ?").bind(status, fulfilmentStatus, new Date().toISOString(), id).run();
+  const changeId = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const [change] = await database.batch([
+    database.prepare(`
+      INSERT INTO commerce_order_changes (id, order_id, field, previous, value, actor, created_at)
+      SELECT ?, id, ?, ?, ?, ?, ? FROM commerce_orders WHERE id = ? AND ${column} = ?
+        AND COALESCE((SELECT id FROM commerce_order_changes WHERE order_id = ? AND field = ? ORDER BY rowid DESC LIMIT 1), '') = ?
+    `).bind(changeId, field, previous, value, actor, now, id, previous, id, field, revision),
+    database.prepare(`UPDATE commerce_orders SET ${column} = ?, updated_at = ?
+      WHERE id = ? AND EXISTS (SELECT 1 FROM commerce_order_changes WHERE id = ?)`).bind(value, now, id, changeId),
+  ]);
+  return Boolean(change.meta?.changes);
 }
 
 export async function updateCommerceQuestion(id: string, status: string, priority: string) {
@@ -234,7 +256,12 @@ export async function getOrderPackingDetails(id: string): Promise<OrderPackingDe
   const field = (key: string) => typeof address[key] === "string" ? address[key].trim() : "";
   const items = await database.prepare("SELECT name, sku, quantity, specification FROM commerce_order_items WHERE order_id = ? ORDER BY rowid")
     .bind(id).all<OrderPackingDetails["items"][number]>();
+  const changes = await database.prepare(`
+    SELECT id, field, previous, value, actor, created_at AS createdAt FROM commerce_order_changes
+    WHERE order_id = ? ORDER BY rowid DESC LIMIT 20
+  `).bind(id).all<OrderPackingDetails["changes"][number]>();
   return {
+    changes: rows(changes),
     recipient: field("recipient"),
     addressLines: [field("line1"), field("line2"), field("city"), field("state"), field("postal_code"), field("country")].filter(Boolean),
     items: rows(items),

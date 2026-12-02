@@ -35,8 +35,11 @@ export async function POST(request: Request) {
     if (action === "save_product") await saveCommerceProduct((body.product ?? {}) as Partial<CommerceProduct>);
     else if (action === "archive_product") await archiveCommerceProduct(String(body.id ?? ""));
     else if (action === "adjust_stock") await adjustCommerceInventory(String(body.id ?? ""), Number(body.quantity), String(body.note ?? "Manual adjustment"));
-    else if (action === "update_order") await updateCommerceOrder(String(body.id ?? ""), String(body.status ?? ""), String(body.fulfilmentStatus ?? ""));
-    else if (action === "update_question") await updateCommerceQuestion(String(body.id ?? ""), String(body.status ?? ""), String(body.priority ?? ""));
+    else if (action === "update_order") {
+      if (typeof body.revision !== "string") return NextResponse.json({ message: "Refresh your dashboard before editing this order." }, { status: 409 });
+      const saved = await updateCommerceOrder(String(body.id ?? ""), String(body.field ?? ""), String(body.previous ?? ""), String(body.value ?? ""), body.revision, user.email);
+      if (!saved) return NextResponse.json({ message: "This order changed. Review its latest status before editing again." }, { status: 409 });
+    } else if (action === "update_question") await updateCommerceQuestion(String(body.id ?? ""), String(body.status ?? ""), String(body.priority ?? ""));
     else return NextResponse.json({ message: "Unknown commerce action." }, { status: 400 });
     return NextResponse.json({ ok: true });
   } catch (error) {

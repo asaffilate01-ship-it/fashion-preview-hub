@@ -74,6 +74,16 @@ export const commerceOrders = sqliteTable("commerce_orders", {
   index("commerce_orders_status_idx").on(table.status),
 ]);
 
+export const commerceOrderChanges = sqliteTable("commerce_order_changes", {
+  id: text("id").primaryKey(),
+  orderId: text("order_id").notNull().references(() => commerceOrders.id, { onDelete: "cascade" }),
+  field: text("field").notNull(),
+  previous: text("previous").notNull(),
+  value: text("value").notNull(),
+  actor: text("actor").notNull(),
+  createdAt: text("created_at").notNull(),
+}, (table) => [index("commerce_order_changes_field_idx").on(table.orderId, table.field)]);
+
 export const commerceOrderItems = sqliteTable("commerce_order_items", {
   id: text("id").primaryKey(),
   orderId: text("order_id").notNull().references(() => commerceOrders.id, { onDelete: "cascade" }),
