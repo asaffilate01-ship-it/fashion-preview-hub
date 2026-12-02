@@ -133,7 +133,9 @@ export async function POST(request: Request) {
     const expiresAt = Math.floor(Date.now() / 1000) + 31 * 60;
     if (holds.length) form.set("expires_at", String(expiresAt));
     form.set("success_url", `${origin}/bag?checkout=success&session_id={CHECKOUT_SESSION_ID}`);
-    form.set("cancel_url", `${origin}/bag?checkout=cancelled`);
+    const cancelToken = crypto.randomUUID();
+    form.set("metadata[cancel_token]", cancelToken);
+    form.set("cancel_url", `${origin}/bag?checkout=cancelled&token=${cancelToken}`);
     form.set("submit_type", "pay");
     form.set("customer_creation", "always");
     form.set("billing_address_collection", "required");
@@ -173,7 +175,7 @@ export async function POST(request: Request) {
       }
       return NextResponse.json({ message: "Unable to reserve your pieces. Please try again." }, { status: 503 });
     }
-    return NextResponse.json({ url: data.url, sessionId: data.id });
+    return NextResponse.json({ url: data.url, sessionId: data.id, cancelToken });
   } catch {
     return NextResponse.json({ message: "Secure checkout is temporarily unavailable." }, { status: 503 });
   }
