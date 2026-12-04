@@ -34,7 +34,7 @@ test("leather assortment excludes shoes and clothing", () => {
   assert.ok(!/leather (?:jacket|shoes|sneakers|boots)/i.test(leather));
 });
 
-test("colour and garment terms lead directly to the matching finished piece", async () => {
+test("catalogue outage preserves editorial search without offering live prices or stock", async () => {
   const { default: worker } = await import("../dist/server/index.js");
   const response = await worker.fetch(
     new Request("http://localhost/search?q=sage+hoodie", { headers: { accept: "text/html" } }),
@@ -43,6 +43,8 @@ test("colour and garment terms lead directly to the matching finished piece", as
   );
   assert.equal(response.status, 200);
   const html = await response.text();
+  assert.match(html, /Live product prices and stock are temporarily unavailable/);
+  assert.doesNotMatch(html, /class="search-offer"/);
   assert.match(html, /href="\/products\/poise-hoodie-sage"/);
   assert.doesNotMatch(html, /href="\/products\/poise-hoodie-bone"/);
 });
