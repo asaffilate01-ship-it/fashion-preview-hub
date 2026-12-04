@@ -1577,3 +1577,14 @@ footer { padding: 70px 4vw 24px; background: var(--ink); color: #fff; }
 
 .bag-item .bag-line-warning { color: #722033; font-size: 13px; line-height: 1.5; text-transform: none; letter-spacing: normal; }
 .bag-retry { min-height: 44px; padding: 0 8px; color: inherit; background: transparent; border: 0; text-decoration: underline; font: inherit; }
+
+.retail-discovery,.retail-recovery { max-width:1450px; margin:0 auto 1.25rem; display:flex; gap:.75rem 1.5rem; align-items:center; flex-wrap:wrap; font-size:.875rem; }
+.retail-discovery > span { margin-right:auto; font-variant-numeric:tabular-nums; }
+.retail-discovery label { display:inline-flex; align-items:center; min-height:44px; gap:.5rem; }
+.retail-discovery input { width:1.1rem; height:1.1rem; accent-color:var(--oxblood); }
+.retail-discovery select { min-height:44px; padding:0 .6rem; border:1px solid #a59b90; color:var(--ink); background:transparent; font:inherit; }
+.retail-recovery button { min-height:44px; text-decoration:underline; cursor:pointer; }
+@media (max-width:600px) {
+  .retail-discovery { gap:.25rem .75rem; }
+  .retail-discovery label:last-child { width:100%; justify-content:space-between; }
+}

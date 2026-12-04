@@ -190,20 +190,45 @@ export default function RetailCollection() {
   const { addItem } = useBag();
   const [products, setProducts] = useState<RetailProduct[]>(baseProducts);
   const [catalogueReady, setCatalogueReady] = useState(false);
+  const [catalogueError, setCatalogueError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [stockOnly, setStockOnly] = useState(false);
+  const [sort, setSort] = useState("featured");
   const [category, setCategory] = useState<RetailCategory>("All");
   const [activeProduct, setActiveProduct] = useState<string | null>(null);
   const [selectedSizes, setSelectedSizes] = useState<Record<string, string>>({});
   const [selectedColours, setSelectedColours] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const productDetailSlugs = useMemo(() => new Set(featuredProducts.map((piece) => piece.slug)), []);
-  const visibleProducts = useMemo(() => category === "All" ? products : products.filter((product) => product.category === category), [category, products]);
+  const matchingProducts = useMemo(() => stockOnly ? products.map(product => ({
+    ...product,
+    colourways: product.colourways.filter(option => option.managedId && typeof option.available === "number" &&
+      typeof option.tracked === "boolean" && (!option.tracked || option.available > 0)),
+  })).filter(product => product.colourways.length) : products, [products, stockOnly]);
+
+  const cards = useMemo(() => {
+    const result = matchingProducts.filter(product => category === "All" || product.category === category).map(product => {
+      const selected = product.colourways.find(option => option.key === selectedColours[product.sku])
+        ?? product.colourways.find(option => typeof option.amount === "number") ?? product.colourways[0];
+      return { product, selected };
+    });
+    if (sort !== "featured") result.sort((a, b) => {
+      const left = a.selected.amount;
+      const right = b.selected.amount;
+      if (left === undefined) return right === undefined ? 0 : 1;
+      if (right === undefined) return -1;
+      return sort === "lowest" ? left - right : right - left;
+    });
+    return result;
+  }, [matchingProducts, category, selectedColours, sort]);
 
   useEffect(() => {
     let active = true;
     void fetch("/api/catalog", { cache: "no-store" }).then(async (response) => {
-      if (!response.ok) return;
+      if (!response.ok) throw new Error("Catalogue unavailable");
       const body = await response.json() as { products?: StorefrontProduct[] };
-      if (!active || !Array.isArray(body.products)) return;
+      if (!active) return;
+      if (!Array.isArray(body.products)) throw new Error("Invalid catalogue");
       const published = body.products;
       const publishedById = new Map(published.map((product) => [product.id, product]));
       const known = new Set(baseProducts.flatMap((product) => [product.sku, ...product.colourways.flatMap((option) => option.managedId ? [option.managedId] : [])]));
@@ -234,13 +259,14 @@ export default function RetailCollection() {
         note: product.description || "Finished KALËTHON design",
         available: product.available,
         tracked: product.tracked,
-        colourways: [colourway("bone", "Bone", "Bone", "Bone", "Bone", product.id, product.image)],
+        colourways: [{ ...colourway("bone", "Bone", "Bone", "Bone", "Bone", product.id, product.image),
+          amount: product.price, available: product.available, tracked: product.tracked }],
       }));
       setProducts([...merged, ...additions]);
       setCatalogueReady(true);
-    }).catch(() => { if (active) setCatalogueReady(false); });
+    }).catch(() => { if (active) setCatalogueError(true); });
     return () => { active = false; };
-  }, []);
+  }, [attempt]);
 
   const addStandardDesign = (product: RetailProduct, selected: RetailColourway) => {
     if (!catalogueReady || !selected.managedId || typeof selected.available !== "number" || typeof selected.tracked !== "boolean" || (selected.tracked && selected.available <= 0)) return;
@@ -282,18 +308,29 @@ export default function RetailCollection() {
         <div className="retail-filters" role="group" aria-label="Filter the collection">
           {categories.map((option) => (
             <button className={category === option ? "is-selected" : ""} type="button" aria-pressed={category === option} onClick={() => { setCategory(option); setActiveProduct(null); }} key={option}>
-              {option}<span>{option === "All" ? products.length : products.filter((product) => product.category === option).length}</span>
+              {option}<span>{option === "All" ? matchingProducts.length : matchingProducts.filter((product) => product.category === option).length}</span>
             </button>
           ))}
         </div>
-        <span>{visibleProducts.length} pieces</span>
       </div>
 
-      <div className="retail-product-grid" data-count={visibleProducts.length} aria-live="polite">
-        {visibleProducts.map((product) => {
+      <div className="retail-discovery">
+        <span role="status">{cards.length} {cards.length === 1 ? "piece" : "pieces"}</span>
+        <label><input type="checkbox" checked={stockOnly} disabled={!catalogueReady}
+          onChange={event => { setStockOnly(event.target.checked); setActiveProduct(null); }} /> Available to order</label>
+        <label>Sort by <select value={sort} disabled={!catalogueReady} onChange={event => setSort(event.target.value)}>
+          <option value="featured">Collection order</option><option value="lowest">Price: low to high</option>
+          <option value="highest">Price: high to low</option>
+        </select></label>
+      </div>
+      {catalogueError && <p role="alert" className="retail-recovery">Live prices and stock are unavailable. <button type="button"
+        onClick={() => { setCatalogueError(false); setAttempt(value => value + 1); }}>Try again</button></p>}
+      {catalogueReady && cards.length === 0 && <p className="retail-recovery">No pieces match this selection.
+        {(category !== "All" || stockOnly) && <button type="button" onClick={() => { setCategory("All"); setStockOnly(false); }}>Clear filters</button>}</p>}
+      <div className="retail-product-grid" data-count={cards.length}>
+        {cards.map(({ product, selected: selectedColourway }) => {
           const isOpen = activeProduct === product.sku;
           const selectedSize = selectedSizes[product.sku] ?? product.sizes[Math.min(2, product.sizes.length - 1)];
-          const selectedColourway = product.colourways.find((option) => option.key === selectedColours[product.sku]) ?? product.colourways[0];
           const selectedAmount = selectedColourway.amount ?? product.amount;
           const selectedAvailable = selectedColourway.available ?? product.available;
           const selectedTracked = selectedColourway.tracked ?? product.tracked;
@@ -311,8 +348,8 @@ export default function RetailCollection() {
                 <small className="retail-image-caption">{selectedColourway.label} · finished colourway</small>
               </div>
               <div className="retail-product-copy">
-                <div><p>{product.type}</p><h3>{productDetailSlugs.has(product.sku) ? <Link href={`/products/${product.sku}`} style={{ color: "inherit", textDecoration: "none" }}>{product.name}</Link> : product.name}</h3>{productDetailSlugs.has(product.sku) && <Link href={`/products/${product.sku}`} style={{ display: "inline-block", marginTop: 8, fontSize: 13, textDecoration: "underline", color: "inherit" }}>Details & sizing ↗</Link>}</div>
-                <strong>{optionPublished ? formatGBP(selectedAmount) : catalogueReady ? "Price on release" : "Checking price…"}</strong>
+                <div><p>{product.type}</p><h3>{productDetailSlugs.has(selectedColourway.managedId ?? product.sku) ? <Link href={`/products/${selectedColourway.managedId ?? product.sku}`} style={{ color: "inherit", textDecoration: "none" }}>{product.name}</Link> : product.name}</h3>{productDetailSlugs.has(selectedColourway.managedId ?? product.sku) && <Link href={`/products/${selectedColourway.managedId ?? product.sku}`} style={{ display: "inline-block", marginTop: 8, fontSize: 13, textDecoration: "underline", color: "inherit" }}>Details & sizing ↗</Link>}</div>
+                <strong>{optionPublished ? formatGBP(selectedAmount) : catalogueReady ? "Price on release" : catalogueError ? "Price unavailable" : "Checking price…"}</strong>
                 <span>{product.material}</span>
                 <small>{product.note}</small>
                 <div className="retail-branding"><span>Signature</span><ProductSignature branding={product.branding} signatureTone="ink" /><b>{product.branding === "K mark" ? "Kinetic K icon" : "Full KALËTHON wordmark"}</b></div>
@@ -322,7 +359,7 @@ export default function RetailCollection() {
                 </div>
               </div>
               <div className="retail-product-actions">
-                <button type="button" aria-expanded={isOpen} disabled={!canPurchase} onClick={() => setActiveProduct(isOpen ? null : product.sku)}>{!catalogueReady ? "Checking availability…" : !optionPublished ? "Colourway coming soon" : !canPurchase ? "Out of stock" : "Choose size"}</button>
+                <button type="button" aria-expanded={isOpen} disabled={!canPurchase} onClick={() => setActiveProduct(isOpen ? null : product.sku)}>{catalogueError ? "Availability unavailable" : !catalogueReady ? "Checking availability…" : !optionPublished ? "Colourway coming soon" : !canPurchase ? "Out of stock" : "Choose size"}</button>
                 <Link href={`/try-on?product=${encodeURIComponent(studioProductId(product.sku, product.id))}&colour=${encodeURIComponent(selectedColourway.colour)}`}>Virtual try-on <span aria-hidden="true">↗</span></Link>
               </div>
               {isOpen && <div className="retail-quick-add">
