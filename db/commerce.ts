@@ -306,23 +306,30 @@ type PaidSession = {
   line_items?: { data?: Array<{ description?: string; quantity?: number; amount_total?: number; price?: { unit_amount?: number; product?: { name?: string; metadata?: Record<string, string> } } }> };
 };
 
+export async function paidOrderReference(sessionId: string) {
+  const database = await db();
+  const order = await database.prepare("SELECT order_number AS reference FROM commerce_orders WHERE stripe_session_id = ?")
+    .bind(sessionId).first<{ reference: string }>();
+  return order?.reference ?? null;
+}
+
 export async function recordPaidStripeOrder(eventId: string, eventType: string, session: PaidSession) {
   const database = await db();
-  const existingOrder = () => database.prepare("SELECT id FROM commerce_orders WHERE stripe_session_id = ?").bind(session.id).first<{ id: string }>();
+  const existingReference = await paidOrderReference(session.id);
   const delivery = session.collected_information?.shipping_details ?? session.shipping_details;
   const shippingAddress = JSON.stringify(delivery?.address ? { ...delivery.address, recipient: delivery.name ?? "" } : {});
-  if (await existingOrder()) {
+  if (existingReference) {
     if (delivery?.address) {
       await database.prepare("UPDATE commerce_orders SET shipping_address = ? WHERE stripe_session_id = ? AND shipping_address = '{}'").bind(shippingAddress, session.id).run();
     }
-    return;
+    return existingReference;
   }
   const now = new Date().toISOString();
   const orderId = crypto.randomUUID();
-  const orderNumber = `KAL-${now.slice(2, 10).replace(/-/g, "")}-${session.id.slice(-6).toUpperCase()}`;
   const items = session.line_items?.data ?? [];
   const statements = [
-    database.prepare("INSERT INTO commerce_orders (id, order_number, stripe_session_id, status, payment_status, fulfilment_status, customer_name, customer_email, currency, subtotal, shipping, tax, total, shipping_address, created_at, updated_at) VALUES (?, ?, ?, 'new', 'paid', 'unfulfilled', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(orderId, orderNumber, session.id, session.customer_details?.name ?? delivery?.name ?? "", session.customer_details?.email ?? "", session.currency ?? "gbp", Number(session.amount_subtotal ?? session.amount_total ?? 0), Number(session.total_details?.amount_shipping ?? 0), Number(session.total_details?.amount_tax ?? 0), Number(session.amount_total ?? 0), shippingAddress, now, now),
+    database.prepare("INSERT INTO commerce_order_counter (id, last_number) VALUES (1, 1) ON CONFLICT(id) DO UPDATE SET last_number = last_number + 1"),
+    database.prepare("INSERT INTO commerce_orders (id, order_number, stripe_session_id, status, payment_status, fulfilment_status, customer_name, customer_email, currency, subtotal, shipping, tax, total, shipping_address, created_at, updated_at) VALUES (?, (SELECT printf('KAL-%08d', last_number) FROM commerce_order_counter WHERE id = 1), ?, 'new', 'paid', 'unfulfilled', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(orderId, session.id, session.customer_details?.name ?? delivery?.name ?? "", session.customer_details?.email ?? "", session.currency ?? "gbp", Number(session.amount_subtotal ?? session.amount_total ?? 0), Number(session.total_details?.amount_shipping ?? 0), Number(session.total_details?.amount_tax ?? 0), Number(session.amount_total ?? 0), shippingAddress, now, now),
     database.prepare("INSERT INTO commerce_webhook_events (id, event_type, processed_at) VALUES (?, ?, ?)").bind(eventId, eventType, now),
   ];
   for (const item of items) {
@@ -346,10 +353,10 @@ export async function recordPaidStripeOrder(eventId: string, eventType: string, 
             FROM commerce_inventory WHERE product_id = ? AND stock_on_hand > stock_reserved
           )
           INSERT INTO commerce_inventory_movements (id, inventory_id, movement_type, quantity, reference, note, created_at)
-          SELECT ? || '/' || id, id, 'sale', -MIN(available, ? - prior), ?, ?, ?
+          SELECT ? || '/' || id, id, 'sale', -MIN(available, ? - prior), ?, (SELECT order_number FROM commerce_orders WHERE id = ?), ?
           FROM stock WHERE prior < ?
             AND NOT EXISTS (SELECT 1 FROM commerce_checkout_requests WHERE session_id = ? AND sku = ?)
-        `).bind(product.id, itemId, quantity, itemId, orderNumber, now, quantity, session.id, sku),
+        `).bind(product.id, itemId, quantity, itemId, orderId, now, quantity, session.id, sku),
         database.prepare(`
           UPDATE commerce_inventory AS i SET stock_on_hand = stock_on_hand + (
             SELECT quantity FROM commerce_inventory_movements WHERE id = ? || '/' || i.id
@@ -363,13 +370,18 @@ export async function recordPaidStripeOrder(eventId: string, eventType: string, 
   }
   statements.push(database.prepare(`
     INSERT INTO commerce_inventory_movements (id, inventory_id, movement_type, quantity, reference, note, created_at)
-    SELECT ? || '/' || inventory_id, inventory_id, 'sale', -quantity, ?, ?, ?
+    SELECT ? || '/' || inventory_id, inventory_id, 'sale', -quantity, ?, (SELECT order_number FROM commerce_orders WHERE id = ?), ?
     FROM commerce_checkout_allocations WHERE session_id = ?
-  `).bind(orderId, orderId, orderNumber, now, session.id), ...endReservation(database, session.id, true, now));
+  `).bind(orderId, orderId, orderId, now, session.id), ...endReservation(database, session.id, true, now));
   try {
     await database.batch(statements);
   } catch (error) {
     // A concurrent delivery may already have committed the entire session.
-    if (!(await existingOrder())) throw error;
+    const winner = await paidOrderReference(session.id);
+    if (!winner) throw error;
+    return winner;
   }
+  const reference = await paidOrderReference(session.id);
+  if (!reference) throw new Error("Paid order reference unavailable");
+  return reference;
 }

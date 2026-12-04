@@ -120,7 +120,7 @@ export default function BagClient() {
         signal: controller.signal, cache: "no-store",
       }).then(async (response) => {
         if (!response.ok) throw new Error("Payment verification unavailable");
-        const result = await response.json() as { verified?: boolean; state?: string };
+        const result = await response.json() as { verified?: boolean; state?: string; orderNumber?: string };
         if (controller?.signal.aborted) return;
         if (result.verified === true) {
           setPaid(true);
@@ -132,7 +132,9 @@ export default function BagClient() {
               removePurchased(saved);
             }
           } catch { /* Payment is verified even when tab storage is unavailable. */ }
-          setCheckoutNotice("Payment verified. Your KALËTHON order confirmation is being processed.");
+          setCheckoutNotice(result.orderNumber
+            ? `Payment verified. Your order reference is ${result.orderNumber}.`
+            : "Payment verified. Your confirmation email will include your order reference.");
         } else if (result.state === "unsuccessful") {
           setCheckoutNotice("Payment did not complete. Review your bag before starting another checkout.");
         } else {

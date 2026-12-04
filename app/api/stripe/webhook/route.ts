@@ -109,18 +109,18 @@ async function sendEmail(to: string, subject: string, html: string, idempotencyK
   if (!response.ok) throw new Error("Order email could not be sent");
 }
 
-async function notifyOrder(session: StripeSession) {
+async function notifyOrder(session: StripeSession, reference: string) {
   const items = session.line_items?.data ?? [];
   const itemRows = items.map((item) => `<li><strong>${escapeHtml(item.description ?? "KALËTHON garment")}</strong> × ${item.quantity ?? 1} — ${formatMoney(item.amount_total, item.currency)}</li>`).join("");
   const customerName = escapeHtml(session.customer_details?.name ?? session.collected_information?.shipping_details?.name ?? session.shipping_details?.name ?? "Customer");
   const orderTotal = formatMoney(session.amount_total, session.currency);
-  const orderHtml = `<h1>New KALËTHON order</h1><p><strong>Stripe session:</strong> ${escapeHtml(session.id)}</p><p><strong>Customer:</strong> ${customerName}</p><p><strong>Email:</strong> ${escapeHtml(session.customer_details?.email ?? "Not supplied")}</p><ul>${itemRows}</ul><p><strong>Total paid:</strong> ${orderTotal}</p><p>Open Stripe to review the verified payment and delivery address before fulfilment.</p>`;
-  await sendEmail(process.env.ORDER_EMAIL_TO ?? "hello@kalethon.com", `New KALËTHON order · ${orderTotal}`, orderHtml, `kalethon/${session.id}/owner`);
+  const orderHtml = `<h1>New KALËTHON order ${escapeHtml(reference)}</h1><p><strong>Stripe session:</strong> ${escapeHtml(session.id)}</p><p><strong>Customer:</strong> ${customerName}</p><p><strong>Email:</strong> ${escapeHtml(session.customer_details?.email ?? "Not supplied")}</p><ul>${itemRows}</ul><p><strong>Total paid:</strong> ${orderTotal}</p><p>Open Stripe to review the verified payment and delivery address before fulfilment.</p>`;
+  await sendEmail(process.env.ORDER_EMAIL_TO ?? "hello@kalethon.com", `KALËTHON order ${reference} · ${orderTotal}`, orderHtml, `kalethon/${session.id}/owner`);
 
   const customerEmail = session.customer_details?.email;
   if (customerEmail) {
-    const receiptHtml = `<h1>Thank you, ${customerName}.</h1><p>We have received your KALËTHON order and secure payment.</p><ul>${itemRows}</ul><p><strong>Total paid:</strong> ${orderTotal}</p><p>We will confirm production and delivery details from hello@kalethon.com.</p>`;
-    await sendEmail(customerEmail, "We have received your KALËTHON order", receiptHtml, `kalethon/${session.id}/customer`);
+    const receiptHtml = `<h1>Thank you, ${customerName}.</h1><p>We have received your payment for order <strong>${escapeHtml(reference)}</strong>.</p><ul>${itemRows}</ul><p><strong>Total paid:</strong> ${orderTotal}</p><p>We will confirm production and delivery details from hello@kalethon.com.</p>`;
+    await sendEmail(customerEmail, `Your KALËTHON order ${reference}`, receiptHtml, `kalethon/${session.id}/customer`);
   }
 }
 
@@ -146,8 +146,8 @@ export async function POST(request: Request) {
     if (!sessionId) return NextResponse.json({ message: "Stripe session is missing." }, { status: 400 });
     const session = await retrieveSession(sessionId, stripe);
     if (session.payment_status === "paid" || session.payment_status === "no_payment_required") {
-      await recordPaidStripeOrder(event.id, event.type, session);
-      await notifyOrder(session);
+      const reference = await recordPaidStripeOrder(event.id, event.type, session);
+      await notifyOrder(session, reference);
     }
   }
   return NextResponse.json({ received: true });

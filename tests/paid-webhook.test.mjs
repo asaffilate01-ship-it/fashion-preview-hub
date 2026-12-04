@@ -12,6 +12,9 @@ test("signed checkout events include later line items and reuse receipt keys for
   const fetch = async (input, options) => {
     const url = new URL(input);
     if (url.hostname === "api.resend.com") {
+      const message = JSON.parse(options.body);
+      assert.match(message.subject, /KAL-00000042/);
+      assert.match(message.html, /KAL-00000042/);
       receipts.push(options.headers["Idempotency-Key"]);
       return Response.json({});
     }
@@ -30,7 +33,7 @@ test("signed checkout events include later line items and reuse receipt keys for
   const dependencies = {
     "@/lib/stripe-connection": { stripeConnection: () => ({ endpoint: "https://api.stripe.com/v1/checkout/sessions", headers: {} }) },
     "next/server": { NextResponse: Response },
-    "@/db/commerce": { releaseCheckoutStock: (id) => releases.push(id), recordPaidStripeOrder: (_id, _type, session) => orders.push(session.line_items.data) },
+    "@/db/commerce": { releaseCheckoutStock: (id) => releases.push(id), recordPaidStripeOrder: (_id, _type, session) => { orders.push(session.line_items.data); return "KAL-00000042"; } },
   };
   const env = { STRIPE_SECRET_KEY: "test", STRIPE_WEBHOOK_SECRET: "test", RESEND_API_KEY: "test", ORDER_EMAIL_FROM: "orders@example.test" };
   new Function("require", "exports", "fetch", "process", js)((key) => dependencies[key], route, fetch, { env });
