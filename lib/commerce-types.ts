@@ -98,6 +98,7 @@ export type CommerceOverview = {
 };
 
 export type OrderPackingDetails = {
+  orderNumber: string;
   recipient: string;
   addressLines: string[];
   changes: { id: string; field: string; previous: string; value: string; actor: string; createdAt: string }[];

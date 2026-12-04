@@ -34,6 +34,8 @@ export default function OrderPackingDialog({ order, onClose }: { order: Commerce
     </header>
     {error ? <div role="alert">Packing details could not be loaded. <button className="underline" onClick={() => { setError(false); setAttempt(value => value + 1); }}>Try again</button></div>
       : !details ? <p role="status">Loading packing details…</p> : <>
+        <a href={`/api/admin/commerce/packing/slip?id=${encodeURIComponent(order.id)}`} target="_blank" rel="noopener noreferrer"
+          className="mb-5 inline-flex min-h-11 items-center rounded border px-4 font-semibold">Open printable packing slip ↗</a>
         <h3 className="font-semibold">Deliver to</h3>
         {details.recipient && <p>{details.recipient}</p>}
         {details.addressLines.length ? <address className="not-italic">{details.addressLines.map((line, index) => <div key={index}>{line}</div>)}</address>
