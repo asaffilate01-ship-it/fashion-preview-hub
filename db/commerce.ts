@@ -270,21 +270,22 @@ export async function releaseCheckoutStock(sessionId: string) {
   await database.batch(endReservation(database, sessionId, false, new Date().toISOString()));
 }
 
-export async function getOrderPackingDetails(id: string): Promise<OrderPackingDetails | null> {
+export async function getOrderPackingDetails(id: string, includeHistory = true): Promise<OrderPackingDetails | null> {
   const database = await db();
-  const order = await database.prepare("SELECT shipping_address AS address FROM commerce_orders WHERE id = ?")
-    .bind(id).first<{ address: string }>();
+  const order = await database.prepare("SELECT order_number AS orderNumber, shipping_address AS address FROM commerce_orders WHERE id = ?")
+    .bind(id).first<{ orderNumber: string; address: string }>();
   if (!order) return null;
   let address: Record<string, unknown> = {};
   try { address = JSON.parse(order.address) ?? {}; } catch { /* A legacy address may be unavailable. */ }
   const field = (key: string) => typeof address[key] === "string" ? address[key].trim() : "";
   const items = await database.prepare("SELECT name, sku, quantity, specification FROM commerce_order_items WHERE order_id = ? ORDER BY rowid")
     .bind(id).all<OrderPackingDetails["items"][number]>();
-  const changes = await database.prepare(`
+  const changes = includeHistory ? await database.prepare(`
     SELECT id, field, previous, value, actor, created_at AS createdAt FROM commerce_order_changes
     WHERE order_id = ? ORDER BY rowid DESC LIMIT 20
-  `).bind(id).all<OrderPackingDetails["changes"][number]>();
+  `).bind(id).all<OrderPackingDetails["changes"][number]>() : null;
   return {
+    orderNumber: order.orderNumber,
     changes: rows(changes),
     recipient: field("recipient"),
     addressLines: [field("line1"), field("line2"), field("city"), field("state"), field("postal_code"), field("country")].filter(Boolean),
