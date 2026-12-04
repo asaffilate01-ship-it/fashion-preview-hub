@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { paidOrderReference } from "@/db/commerce";
 import { stripeConnection } from "@/lib/stripe-connection";
 import { rateLimitResponse } from "@/lib/rate-limit";
 
@@ -27,7 +28,9 @@ export async function GET(request: Request) {
     const unsuccessful = session.payment_status === "unpaid" && (
       session.status === "expired" || (session.status === "complete" && (intent === "canceled" || intent === "requires_payment_method"))
     );
-    return NextResponse.json({ verified, state: verified ? "paid" : unsuccessful ? "unsuccessful" : "pending" }, { headers: { "Cache-Control": "no-store" } });
+    // Payment can be verified before the order webhook has committed.
+    const orderNumber = verified ? await paidOrderReference(sessionId).catch(() => null) : null;
+    return NextResponse.json({ verified, ...(orderNumber ? { orderNumber } : {}), state: verified ? "paid" : unsuccessful ? "unsuccessful" : "pending" }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ verified: false, message: "Payment verification is temporarily unavailable." }, { status: 502, headers: { "Cache-Control": "no-store" } });
   }

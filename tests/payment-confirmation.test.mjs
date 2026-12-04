@@ -30,6 +30,7 @@ test("confirmation distinguishes pending payments, terminal failures and verifie
   const id = "cs_test_return123";
   const request = new Request("https://example.test/api/checkout/confirmation?session_id=" + id);
   const deps = {
+    "@/db/commerce": { paidOrderReference: async (key) => { assert.equal(key, id); return "KAL-00000042"; } },
     "next/server": { NextResponse: Response },
     "@/lib/rate-limit": { rateLimitResponse: () => null },
     "@/lib/stripe-connection": { stripeConnection: () => ({ endpoint: "https://stripe.example/sessions", headers: {} }) },
@@ -54,8 +55,13 @@ test("confirmation distinguishes pending payments, terminal failures and verifie
     session = { id, status, payment_status: payment, payment_intent: intent && { status: intent } };
     const response = await route.GET(request);
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { verified: state === "paid", state });
+    assert.deepEqual(await response.json(), { verified: state === "paid", state, ...(state === "paid" ? { orderNumber: "KAL-00000042" } : {}) });
   }
+  session = { id, status: "complete", payment_status: "paid" };
+  deps["@/db/commerce"].paidOrderReference = async () => null;
+  assert.deepEqual(await (await route.GET(request)).json(), { verified: true, state: "paid" });
+  deps["@/db/commerce"].paidOrderReference = async () => { throw new Error("database temporarily unavailable"); };
+  assert.deepEqual(await (await route.GET(request)).json(), { verified: true, state: "paid" });
   session = { id: "unexpected", status: "complete", payment_status: "paid" };
   assert.equal((await route.GET(request)).status, 502);
 });

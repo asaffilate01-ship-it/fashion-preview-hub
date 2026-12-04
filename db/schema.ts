@@ -50,6 +50,11 @@ export const commerceInventoryMovements = sqliteTable("commerce_inventory_moveme
   createdAt: text("created_at").notNull(),
 }, (table) => [index("commerce_inventory_movements_inventory_idx").on(table.inventoryId)]);
 
+export const commerceOrderCounter = sqliteTable("commerce_order_counter", {
+  id: integer("id").primaryKey(),
+  lastNumber: integer("last_number").notNull(),
+});
+
 export const commerceOrders = sqliteTable("commerce_orders", {
   id: text("id").primaryKey(),
   orderNumber: text("order_number").notNull(),

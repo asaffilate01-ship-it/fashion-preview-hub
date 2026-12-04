@@ -185,3 +185,19 @@ test("order history reaches older orders and pages tied timestamps without dupli
     sql.close();
   }
 });
+
+test("paid orders receive one sequential reference per session and preserve legacy references", async () => {
+  const { sql, commerce } = commerceFixture();
+  try {
+    const pay = (event, id) => commerce.recordPaidStripeOrder(event, "completed", { id });
+    const same = await Promise.all([pay("a", "cs_a_abcdef"), pay("b", "cs_a_abcdef")]);
+    assert.deepEqual(same, ["KAL-00000001", "KAL-00000001"]);
+    await assert.rejects(pay("a", "cs_b_abcdef"));
+    assert.equal(await pay("c", "cs_b_abcdef"), "KAL-00000002");
+    sql.prepare("UPDATE commerce_orders SET order_number=? WHERE stripe_session_id=?").run("KAL-261201-ABCDEF", "cs_a_abcdef");
+    assert.equal(await pay("d", "cs_a_abcdef"), "KAL-261201-ABCDEF");
+    assert.equal(await commerce.paidOrderReference("missing"), null);
+  } finally {
+    sql.close();
+  }
+});

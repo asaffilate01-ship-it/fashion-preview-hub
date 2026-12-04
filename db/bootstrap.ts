@@ -63,6 +63,9 @@ const DDL: string[] = [
     created_at text NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS commerce_inventory_movements_inventory_idx ON commerce_inventory_movements (inventory_id)`,
+  `CREATE TABLE IF NOT EXISTS commerce_order_counter (
+    id integer PRIMARY KEY, last_number integer NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS commerce_orders (
     id text PRIMARY KEY NOT NULL,
     order_number text NOT NULL,
