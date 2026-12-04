@@ -71,6 +71,7 @@ export const commerceOrders = sqliteTable("commerce_orders", {
   uniqueIndex("commerce_orders_number_unique").on(table.orderNumber),
   uniqueIndex("commerce_orders_stripe_unique").on(table.stripeSessionId),
   index("commerce_orders_created_idx").on(table.createdAt),
+  index("commerce_orders_fulfilment_page_idx").on(table.fulfilmentStatus, table.createdAt, table.id),
   index("commerce_orders_status_idx").on(table.status),
 ]);
 

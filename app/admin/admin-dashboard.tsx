@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import OrderHistory from "./order-history";
 import OrderPackingDialog from "./order-packing-dialog";
 import ProofPanel from "./proof-panel";
 import ProductionPanel from "./production-panel";
@@ -141,7 +142,9 @@ export default function AdminDashboard({ user, signOutPath }: { user: AdminIdent
           {productEditor && <ProductEditor product={productEditor} setProduct={setProductEditor} close={() => setProductEditor(null)} save={async () => { if (await mutate({ action: "save_product", product: productEditor }, "Product saved.")) setProductEditor(null); }} archive={productEditor.id ? async () => { if (await mutate({ action: "archive_product", id: productEditor.id }, "Product archived.")) setProductEditor(null); } : undefined} />}
         </TabsContent>
 
-        <TabsContent value="orders" id="orders"><section className="admin-panel"><div className="admin-panel-heading"><div><small>Sales</small><h2>Orders and fulfilment</h2></div><b>{data.orders.length} orders</b></div><OrdersTable orders={data.orders} mutate={mutate} /></section></TabsContent>
+        <TabsContent value="orders" id="orders">{tab === "orders" && <OrderHistory refreshKey={data.orders}>
+          {orders => <OrdersTable orders={orders} mutate={mutate} />}
+        </OrderHistory>}</TabsContent>
 
         <TabsContent value="inventory" id="inventory"><section className="admin-panel"><div className="admin-panel-heading"><div><small>Stock control</small><h2>Inventory and availability</h2></div><b>{data.kpis.outOfStock} out of stock</b></div><Table className="admin-table"><TableHeader><TableRow><TableHead>Product</TableHead><TableHead>SKU</TableHead><TableHead>Variant</TableHead><TableHead>On hand</TableHead><TableHead>Reserved</TableHead><TableHead>Available</TableHead><TableHead>Adjust</TableHead></TableRow></TableHeader><TableBody>{data.inventory.map((item) => <TableRow key={item.id}><TableCell><b>{item.productName}</b><small>Updated {new Date(item.updatedAt).toLocaleDateString("en-GB")}</small></TableCell><TableCell>{item.sku}</TableCell><TableCell>{item.optionName}</TableCell><TableCell>{item.stockOnHand}</TableCell><TableCell>{item.stockReserved}</TableCell><TableCell><Status value={item.available <= 0 ? "out_of_stock" : item.available <= item.reorderPoint ? "low_stock" : "in_stock"} /> <b>{item.available}</b></TableCell><TableCell><div className="admin-stock-actions"><button type="button" disabled={item.available < 1} onClick={() => void mutate({ action: "adjust_stock", id: item.id, quantity: -1 }, "Stock adjusted.")}>−1</button><button type="button" onClick={() => void mutate({ action: "adjust_stock", id: item.id, quantity: 1 }, "Stock adjusted.")}>+1</button><button type="button" onClick={() => void mutate({ action: "adjust_stock", id: item.id, quantity: 10 }, "Stock adjusted.")}>+10</button></div></TableCell></TableRow>)}</TableBody></Table></section>
           <section className="admin-panel">

@@ -154,3 +154,34 @@ test("independent order edits survive concurrency and a stale revision cannot ov
     sql.close();
   }
 });
+
+test("order history reaches older orders and pages tied timestamps without duplicating orders", async () => {
+  const { sql, commerce } = commerceFixture();
+  try {
+    await commerce.recordPaidStripeOrder("evt_history", "completed", { id: "cs_test_history" });
+    const insert = sql.prepare(`INSERT INTO commerce_orders (id, order_number, stripe_session_id, customer_name,
+      customer_email, fulfilment_status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
+    for (let i = 0; i < 110; i++) {
+      const id = "historic-" + String(i).padStart(3, "0");
+      insert.run(id, "KAL-" + id, "cs_" + id, i === 0 ? "Sam Example" : "", i === 0 ? "sam_1@example.test" : "",
+        i === 0 ? "packed" : "shipped", "2026-01-01", "2026-01-01");
+    }
+    const all = [];
+    let cursor = null;
+    do {
+      const page = await commerce.findOrders("", "", cursor);
+      assert.ok(page.orders.length <= 25);
+      all.push(...page.orders.map(order => order.id));
+      cursor = page.next;
+    } while (cursor);
+    assert.equal(all.length, 111);
+    assert.equal(new Set(all).size, 111);
+    for (const term of ["KAL-historic-000", "SAM EXAMPLE", "_1@"]) {
+      const page = await commerce.findOrders(term, "packed", null);
+      assert.deepEqual(page.orders.map(order => order.id), ["historic-000"]);
+    }
+    assert.equal((await commerce.findOrders("%", "", null)).orders.length, 0);
+  } finally {
+    sql.close();
+  }
+});

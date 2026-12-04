@@ -43,21 +43,45 @@ export async function seedCommerceCatalogue() {
   await database.batch(statements);
 }
 
+const orderSelect = `SELECT id, order_number AS orderNumber, status, payment_status AS paymentStatus, fulfilment_status AS fulfilmentStatus,
+        COALESCE((SELECT id FROM commerce_order_changes WHERE order_id = commerce_orders.id AND field = 'status'
+          ORDER BY rowid DESC LIMIT 1), '') AS statusRevision,
+        COALESCE((SELECT id FROM commerce_order_changes WHERE order_id = commerce_orders.id AND field = 'fulfilmentStatus'
+          ORDER BY rowid DESC LIMIT 1), '') AS fulfilmentRevision,
+        customer_name AS customerName, customer_email AS customerEmail, currency, subtotal, shipping, tax, total,
+        created_at AS createdAt, updated_at AS updatedAt FROM commerce_orders`;
+
+export async function findOrders(search: string, fulfilment: string, cursor: { createdAt: string; id: string } | null) {
+  const database = await db();
+  const filters: string[] = [];
+  const values: string[] = [];
+  if (search) {
+    filters.push("(instr(lower(order_number), lower(?)) > 0 OR instr(lower(customer_name), lower(?)) > 0 OR instr(lower(customer_email), lower(?)) > 0)");
+    values.push(search, search, search);
+  }
+  if (fulfilment) {
+    filters.push("fulfilment_status = ?");
+    values.push(fulfilment);
+  }
+  if (cursor) {
+    filters.push("(created_at, id) < (?, ?)");
+    values.push(cursor.createdAt, cursor.id);
+  }
+  const where = filters.length ? " WHERE " + filters.join(" AND ") : "";
+  const result = await database.prepare(orderSelect + where + " ORDER BY created_at DESC, id DESC LIMIT 26").bind(...values).all<CommerceOrder>();
+  const matches = rows(result);
+  const orders = matches.slice(0, 25);
+  const last = orders.at(-1);
+  return { orders, next: matches.length > orders.length && last ? { createdAt: last.createdAt, id: last.id } : null };
+}
+
 export async function getCommerceOverview(sections: readonly AdminSection[]): Promise<CommerceOverview> {
   if (sections.includes("products") || sections.includes("inventory")) await seedCommerceCatalogue();
   const database = await db();
   const [productsResult, inventoryResult, ordersResult, questionsResult, metrics, salesResult, movementResult] = await Promise.all([
     sections.includes("products") ? database.prepare("SELECT id, sku, slug, name, category, product_type AS productType, description, image, price, compare_at_price AS compareAtPrice, cost, active, featured, track_inventory AS trackInventory, created_at AS createdAt, updated_at AS updatedAt FROM commerce_products ORDER BY active DESC, category, name").all<CommerceProduct>() : null,
     sections.includes("inventory") ? database.prepare("SELECT i.id, i.product_id AS productId, p.name AS productName, i.sku, i.option_name AS optionName, i.size, i.colour, i.stock_on_hand AS stockOnHand, i.stock_reserved AS stockReserved, (i.stock_on_hand - i.stock_reserved) AS available, i.reorder_point AS reorderPoint, i.updated_at AS updatedAt FROM commerce_inventory i JOIN commerce_products p ON p.id = i.product_id ORDER BY available ASC, p.name").all<CommerceInventoryRow>() : null,
-    sections.includes("orders") ? database.prepare(`
-      SELECT id, order_number AS orderNumber, status, payment_status AS paymentStatus, fulfilment_status AS fulfilmentStatus,
-        COALESCE((SELECT id FROM commerce_order_changes WHERE order_id = commerce_orders.id AND field = 'status'
-          ORDER BY rowid DESC LIMIT 1), '') AS statusRevision,
-        COALESCE((SELECT id FROM commerce_order_changes WHERE order_id = commerce_orders.id AND field = 'fulfilmentStatus'
-          ORDER BY rowid DESC LIMIT 1), '') AS fulfilmentRevision,
-        customer_name AS customerName, customer_email AS customerEmail, currency, subtotal, shipping, tax, total,
-        created_at AS createdAt, updated_at AS updatedAt FROM commerce_orders ORDER BY created_at DESC LIMIT 100
-    `).all<CommerceOrder>() : null,
+    sections.includes("orders") ? database.prepare(`${orderSelect} ORDER BY created_at DESC, id DESC LIMIT 8`).all<CommerceOrder>() : null,
     sections.includes("questions") ? database.prepare("SELECT id, customer_name AS customerName, customer_email AS customerEmail, order_number AS orderNumber, subject, message, status, priority, created_at AS createdAt, updated_at AS updatedAt FROM commerce_questions ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END, created_at DESC LIMIT 100").all<CommerceQuestion>() : null,
     sections.includes("overview") ? database.prepare("SELECT COALESCE(SUM(CASE WHEN created_at >= datetime('now','-30 days') AND payment_status = 'paid' THEN total ELSE 0 END),0) AS revenue30, SUM(CASE WHEN created_at >= datetime('now','-30 days') AND payment_status = 'paid' THEN 1 ELSE 0 END) AS orders30, SUM(CASE WHEN status NOT IN ('completed','cancelled') THEN 1 ELSE 0 END) AS openOrders FROM commerce_orders").first<{ revenue30: number; orders30: number; openOrders: number }>() : null,
     sections.includes("overview") ? database.prepare("SELECT substr(created_at,1,10) AS date, SUM(total) AS revenue, COUNT(*) AS orders FROM commerce_orders WHERE created_at >= datetime('now','-30 days') AND payment_status = 'paid' GROUP BY substr(created_at,1,10) ORDER BY date").all<{ date: string; revenue: number; orders: number }>() : null,
