@@ -268,6 +268,13 @@ export default function RetailCollection() {
     return () => { active = false; };
   }, [attempt]);
 
+  useEffect(() => {
+    if (!catalogueReady || !window.location.hash.startsWith("#product-")) return;
+    try {
+      document.getElementById(decodeURIComponent(window.location.hash.slice(1)))?.scrollIntoView({ block: "start" });
+    } catch { /* Ignore a malformed fragment. */ }
+  }, [catalogueReady]);
+
   const addStandardDesign = (product: RetailProduct, selected: RetailColourway) => {
     if (!catalogueReady || !selected.managedId || typeof selected.available !== "number" || typeof selected.tracked !== "boolean" || (selected.tracked && selected.available <= 0)) return;
     const size = selectedSizes[product.sku] ?? product.sizes[Math.min(2, product.sizes.length - 1)];

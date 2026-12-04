@@ -3,9 +3,13 @@ import Link from "next/link";
 import Image from "next/image";
 import SiteNavigation from "@/components/site-navigation";
 import { featuredProducts } from "@/lib/featured-products";
+import { getPublishedCatalogue } from "@/db/commerce";
+import { formatGBP } from "@/lib/store";
 import { journalArticles } from "@/lib/journal";
 import { sportCollections } from "@/lib/sports";
 import { kalethonDepartments } from "@/lib/kalethon-departments";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Search", description: "Search KALËTHON luxury collections, garments, sports and journal guides.", alternates: { canonical: "/search" }, robots: { index: false, follow: true } };
 
@@ -18,10 +22,23 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     const text = normalize(fields.join(" "));
     return (!safeQuery || terms.length > 0) && terms.every((term) => text.includes(term));
   };
-  const garments = featuredProducts.filter((piece) => matches([
-    piece.title, piece.category, piece.colour, piece.material, piece.description, piece.sku,
-    ...piece.departments, ...piece.sizes,
-  ]));
+  const published = await getPublishedCatalogue({ seed: false }).catch(() => null);
+  const bySku = new Map(featuredProducts.map(piece => [piece.sku, piece]));
+  const editorialFields = (piece: typeof featuredProducts[number]) => [
+    piece.title, piece.category, piece.colour, piece.material, piece.description, piece.sku, ...piece.departments, ...piece.sizes,
+  ];
+  const garments = published === null ? featuredProducts.filter(piece => matches(editorialFields(piece))).map(piece => ({
+    href: `/products/${piece.slug}`, title: piece.title, image: piece.image, subtitle: `${piece.colour} · ${piece.material}`, offer: "",
+  })) : published.flatMap(product => {
+    const piece = bySku.get(product.sku);
+    if (!matches([product.name, product.category, product.productType, product.sku, product.description,
+      ...(piece ? editorialFields(piece) : [])])) return [];
+    return [{
+      href: piece ? `/products/${piece.slug}` : `/#product-${encodeURIComponent(product.id)}`,
+      title: product.name, image: product.image, subtitle: piece ? `${piece.colour} · ${piece.material}` : product.productType,
+      offer: `${formatGBP(product.price)} · ${product.tracked && product.available <= 0 ? "Out of stock" : "Available to order"}`,
+    }];
+  });
   const sports = sportCollections.filter((sport) => matches([sport.name, sport.description, ...sport.products.map((product) => product.name)]));
   const stories = journalArticles.filter((article) => matches([article.title, article.dek, article.category, ...article.keywords]));
   const departments = kalethonDepartments.filter((department) => matches([
@@ -33,18 +50,19 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     <SiteNavigation />
     <section className="search-heading"><p className="eyebrow">Find your KALËTHON</p><h1>Search fashion,<br/><em>sport and leather.</em></h1><form action="/search"><label htmlFor="site-search">What are you looking for?</label><div><input id="site-search" name="q" defaultValue={safeQuery} placeholder="Try sage hoodie, leather bags or cricket…" maxLength={100}/><button type="submit">Search</button></div></form></section>
     <section className="search-results" aria-live="polite"><p>{safeQuery ? `${resultCount} results for “${safeQuery}”` : "Browse everything"}</p>
+      {published === null && <aside className="search-service" role="status">Live product prices and stock are temporarily unavailable. You can still browse collection guides.</aside>}
       {resultCount === 0 && <div className="search-empty"><h2>No exact match yet.</h2><p>Try a garment, sport, colour or fabric, or browse the finished collection.</p><Link href="/#pieces">Shop all garments ↗</Link></div>}
+      {garments.length > 0 && <div className="search-group"><h2>Garments</h2><div>{garments.map((piece) => (
+        <Link href={piece.href} key={piece.href}>
+          <Image src={piece.image} alt="" width={164} height={160} unoptimized/>
+          <span><b>{piece.title}</b><small>{piece.subtitle}</small>{piece.offer && <small className="search-offer">{piece.offer}</small>}</span>
+          <strong>View piece ↗</strong>
+        </Link>
+      ))}</div></div>}
       {departments.length > 0 && <div className="search-group"><h2>Collections</h2><div>{departments.map((department) => (
         <Link className="search-text-result" href={`/collections/${department.slug}`} key={department.slug}>
           <span><b>{department.title}</b><small>{department.kicker} · {department.categories.map((category) => category.title).join(" / ")}</small></span>
           <strong>Explore ↗</strong>
-        </Link>
-      ))}</div></div>}
-      {garments.length > 0 && <div className="search-group"><h2>Garments</h2><div>{garments.map((piece) => (
-        <Link href={`/products/${piece.slug}`} key={piece.slug}>
-          <Image src={piece.image} alt="" width={164} height={160} unoptimized/>
-          <span><b>{piece.title}</b><small>{piece.colour} · {piece.material}</small></span>
-          <strong>View piece ↗</strong>
         </Link>
       ))}</div></div>}
       {sports.length > 0 && <div className="search-group"><h2>Sports</h2><div>{sports.map((sport) => <Link href={`/sport/${sport.slug}`} key={sport.slug}><Image src={sport.image} alt="" width={164} height={160} unoptimized/><span><b>{sport.name} clothing</b><small>{sport.eyebrow}</small></span><strong>Explore ↗</strong></Link>)}</div></div>}

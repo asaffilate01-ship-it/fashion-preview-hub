@@ -1588,3 +1588,8 @@ footer { padding: 70px 4vw 24px; background: var(--ink); color: #fff; }
   .retail-discovery { gap:.25rem .75rem; }
   .retail-discovery label:last-child { width:100%; justify-content:space-between; }
 }
+
+.search-service { margin:0 0 2rem; padding:.8rem 1rem; border-left:3px solid var(--oxblood); font-size:.9rem; background:#eee7df; }
+.search-group small.search-offer { color:var(--ink); font-size:.8rem; font-weight:600; }
+.search-group span { min-width:0; overflow-wrap:anywhere; }
+.retail-product-card[id] { scroll-margin-top:9rem; }
