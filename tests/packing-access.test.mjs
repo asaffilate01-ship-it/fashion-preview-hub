@@ -27,3 +27,31 @@ test("packing records require the orders permission and cannot be cached", async
   assert.equal(response.headers.get("cache-control"), "private, no-store");
   assert.equal((await get("missing")).status, 404);
 });
+
+test("order history rejects unauthorised staff and malformed queries before reading orders", async () => {
+  const source = readFileSync(new URL("../app/api/admin/commerce/orders/route.ts", import.meta.url), "utf8");
+  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const reads = [];
+  let user = null;
+  const deps = {
+    "next/server": { NextResponse: Response },
+    "@/lib/admin-auth": { getAdminIdentity: () => user },
+    "@/db/commerce": { findOrders: (...args) => { reads.push(args); return { orders: [], next: null }; } },
+  };
+  const route = {};
+  new Function("exports", "require", js)(route, key => deps[key]);
+  const post = (options = {}) => route.POST(new Request("https://example.test/api/admin/commerce/orders", {
+    method: "POST", body: JSON.stringify({ search: "  Sam ", fulfilment: "", cursor: null, ...options }),
+  }));
+  assert.equal((await post()).status, 401);
+  user = { sections: ["inventory"] };
+  assert.equal((await post()).status, 403);
+  user = { sections: ["orders"] };
+  assert.equal((await post({ cursor: {} })).status, 400);
+  assert.equal((await post({ fulfilment: "unknown" })).status, 400);
+  assert.deepEqual(reads, []);
+  const response = await post();
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
+  assert.deepEqual(reads, [["Sam", "", null]]);
+});
