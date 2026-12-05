@@ -22,12 +22,13 @@ export default function SiteTools() {
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
-    const register = () => { void navigator.serviceWorker.register("/sw.js", { scope: "/" }); };
-    window.addEventListener("load", register, { once: true });
+    const register = () => { void navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => { /* Offline support is optional. */ }); };
+    if (document.readyState === "complete") register();
+    else window.addEventListener("load", register, { once: true });
     return () => window.removeEventListener("load", register);
   }, []);
 
-  return <button className={`back-to-top ${visible ? "is-visible" : ""}`} type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} aria-label={`Back to top. ${Math.round(progress * 100)} percent through this page`}>
+  return <button className={`back-to-top ${visible ? "is-visible" : ""}`} type="button" onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })} aria-label={`Back to top. ${Math.round(progress * 100)} percent through this page`}>
     <svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23"/><circle className="progress-ring" cx="26" cy="26" r="23" pathLength="1" style={{ strokeDashoffset: 1 - progress }}/></svg><ArrowUp aria-hidden="true"/>
   </button>;
 }

@@ -8,7 +8,7 @@ const STORAGE_KEY = "kalethon-cookie-consent-v1";
 
 function saveConsent(analytics: boolean, marketing: boolean) {
   const consent: Consent = { version: 1, essential: true, analytics, marketing, updatedAt: new Date().toISOString() };
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(consent));
+  try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(consent)); } catch { /* Choice remains active for this visit. */ }
   window.dispatchEvent(new CustomEvent("kalethon:consent", { detail: consent }));
 }
 
@@ -24,7 +24,8 @@ export default function CookieConsent() {
 
   useEffect(() => {
     const initialise = window.setTimeout(() => {
-      const stored = window.localStorage.getItem(STORAGE_KEY);
+      let stored: string | null = null;
+      try { stored = window.localStorage.getItem(STORAGE_KEY); } catch { /* Storage may be blocked. */ }
       if (!stored) setOpen(true);
       else {
         try {

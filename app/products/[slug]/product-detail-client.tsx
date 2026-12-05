@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useBag } from "@/components/bag-provider";
+import { SavePiece } from "@/components/saved-edit";
 import { getFeaturedColourways, productSizeGuide, studioProductId, type FeaturedProduct } from "@/lib/featured-products";
 import styles from "./product-detail.module.css";
 import type { StorefrontProduct } from "@/lib/commerce-types";
@@ -104,6 +105,7 @@ export default function ProductDetailClient({ product }: { product: FeaturedProd
             <button className={styles.buyButton} type="button" onClick={add} disabled={!available || !size || !bagReady}>
               {availability.state === "loading" ? "Checking availability…" : availability.state === "soldOut" ? "Out of stock" : !available ? "Currently unavailable" : !size ? "Select a size" : "Add to bag"}
             </button>
+            <SavePiece slug={product.slug} />
             <p role="status" aria-live="polite" style={{ minHeight: 25, marginTop: 12, fontSize: 13 }}>{feedback || (availability.state === "unavailable" ? "Ordering is unavailable until current catalogue and stock details are confirmed." : "")}</p>
             {available && <p className={styles.stockNote}>Available stock is checked by product; individual size availability is not yet guaranteed.</p>}
             {feedback && <Link href="/bag" style={{ display: "inline-block", marginTop: 6, color: "inherit", textDecoration: "underline" }}>View bag ↗</Link>}
