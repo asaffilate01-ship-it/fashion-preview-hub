@@ -1,6 +1,7 @@
 "use client";
 
-import { studioProductId } from "@/lib/featured-products";
+import { sizeMeasurement } from "@/lib/size-charts";
+import { productSizeGuide, studioProductId } from "@/lib/featured-products";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useBag } from "@/components/bag-provider";
@@ -187,7 +188,7 @@ function ProductSignature({ branding, signatureTone: tone = "ink" }: Pick<Retail
 }
 
 export default function RetailCollection() {
-  const { addItem } = useBag();
+  const { addItem, ready: bagReady } = useBag();
   const [products, setProducts] = useState<RetailProduct[]>(baseProducts);
   const [catalogueReady, setCatalogueReady] = useState(false);
   const [catalogueError, setCatalogueError] = useState(false);
@@ -277,7 +278,8 @@ export default function RetailCollection() {
 
   const addStandardDesign = (product: RetailProduct, selected: RetailColourway) => {
     if (!catalogueReady || !selected.managedId || typeof selected.available !== "number" || typeof selected.tracked !== "boolean" || (selected.tracked && selected.available <= 0)) return;
-    const size = selectedSizes[product.sku] ?? product.sizes[Math.min(2, product.sizes.length - 1)];
+    const size = selectedSizes[product.sku];
+    if (!bagReady || !product.sizes.includes(size)) return;
     addItem({
       productId: product.id,
       sku: selected.managedId ?? product.sku,
@@ -337,7 +339,7 @@ export default function RetailCollection() {
       <div className="retail-product-grid" data-count={cards.length}>
         {cards.map(({ product, selected: selectedColourway }) => {
           const isOpen = activeProduct === product.sku;
-          const selectedSize = selectedSizes[product.sku] ?? product.sizes[Math.min(2, product.sizes.length - 1)];
+          const selectedSize = selectedSizes[product.sku] ?? "";
           const selectedAmount = selectedColourway.amount ?? product.amount;
           const selectedAvailable = selectedColourway.available ?? product.available;
           const selectedTracked = selectedColourway.tracked ?? product.tracked;
@@ -370,11 +372,12 @@ export default function RetailCollection() {
                 <Link href={`/try-on?product=${encodeURIComponent(studioProductId(product.sku, product.id))}&colour=${encodeURIComponent(selectedColourway.colour)}`}>Virtual try-on <span aria-hidden="true">↗</span></Link>
               </div>
               {isOpen && <div className="retail-quick-add">
-                <div><b>Choose size</b><Link href="/measurements">Size guide</Link></div>
+                <div><b>Choose size</b><Link href={productSizeGuide(product)}>Size guide</Link></div>
                 <div className="retail-size-scroll" role="group" aria-label={`Choose ${product.name} size`}>
                   {product.sizes.map((size) => <button className={selectedSize === size ? "is-selected" : ""} type="button" aria-pressed={selectedSize === size} onClick={() => setSelectedSizes((current) => ({ ...current, [product.sku]: size }))} key={size}>{size}</button>)}
                 </div>
-                <button className="retail-add-button" type="button" disabled={!canPurchase} onClick={() => addStandardDesign(product, selectedColourway)}>Add {selectedSize} to bag · {formatGBP(selectedAmount)}</button>
+                <p className="size-measurement" role="status">{sizeMeasurement(selectedSize)}</p>
+                <button className="retail-add-button" type="button" disabled={!canPurchase || !selectedSize || !bagReady} onClick={() => addStandardDesign(product, selectedColourway)}>{selectedSize ? `Add ${selectedSize} to bag · ${formatGBP(selectedAmount)}` : "Select a size to add to bag"}</button>
                 <small>Finished design: {selectedColourway.colour} body, {selectedColourway.collarColour} collar, {selectedColourway.cuffColour} trim, {product.finish.toLowerCase()}, regular fit and {product.branding === "K mark" ? "discreet Kinetic K chest mark" : "aligned full KALËTHON wordmark"}.</small>
               </div>}
             </article>
