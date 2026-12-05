@@ -1,3 +1,4 @@
+import { lookupSizeGuide } from "@/lib/size-charts";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
@@ -42,13 +43,25 @@ export async function POST(request: Request) {
           availability: product.tracked ? (product.available > 0 ? "in_stock" : "out_of_stock") : "untracked",
           designSizes: piece?.sizes,
           sizeGuideUrl: piece ? new URL(productSizeGuide(piece), "https://kalethon.com").href : undefined,
-          productUrl: piece ? `https://kalethon.com/products/${piece.slug}` : undefined,
+          productUrl: piece ? `https://kalethon.com/products/${piece.slug}` : `https://kalethon.com/#product-${encodeURIComponent(product.id)}`,
         };
       });
       return { content: [{ type: "text", text: JSON.stringify({ total: matches.length, items }) }] };
     } catch {
       return { isError: true, content: [{ type: "text", text: "The live catalogue is unavailable. Prices and availability could not be verified." }] };
     }
+  });
+  server.registerTool("lookup_size_guide", {
+    description: "Look up body measurements from the public KALËTHON size chart. Accepts a garment label such as M, UK 10 or 34R. This tool does not report inventory.",
+    inputSchema: { size: z.string().trim().min(1).max(16) },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  }, async ({ size }) => {
+    const entry = lookupSizeGuide(size);
+    if (!entry) return { isError: true, content: [{ type: "text", text: "Size label not found in the KALËTHON guide. Use a label such as M, UK 10 or 34R." }] };
+    const { guidePath, ...measurements } = entry;
+    return { content: [{ type: "text", text: JSON.stringify({
+      ...measurements, guideUrl: new URL(guidePath, "https://kalethon.com").href,
+    }) }] };
   });
   const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true, maxRequestBodySize: 8192 });
   await server.connect(transport);

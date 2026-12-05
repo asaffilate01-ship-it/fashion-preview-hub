@@ -34,3 +34,17 @@ export function sizeMeasurement(size: string) {
   const trouser = menBottomSizes.find(([label]) => `${label}R` === size);
   return trouser ? `Waist ${trouser[1]} cm · Inside leg 32 in` : "";
 }
+
+export const sizeGuideGroups = [
+  { name: "Tops and polos", anchor: "unisex-tops", sizes: unisexTopSizes.map(([size]) => size) },
+  { name: "Shorts, skirts and skorts", anchor: "womens-bottoms", sizes: womenBottomSizes.map(([size]) => `UK ${size}`) },
+  { name: "Trousers and joggers", anchor: "mens-trousers", sizes: menBottomSizes.map(([size]) => `${size}R`) },
+];
+
+export function lookupSizeGuide(input: string) {
+  const size = input.trim().toUpperCase().replace(/^UK\s*(\d+)$/, "UK $1");
+  const group = sizeGuideGroups.find(({ sizes }) => (sizes as readonly string[]).includes(size));
+  if (!group) return undefined;
+  return { size, garmentGroup: group.name, bodyMeasurements: sizeMeasurement(size),
+    guidePath: `/measurements#${group.anchor}` };
+}
