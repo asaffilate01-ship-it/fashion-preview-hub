@@ -52,7 +52,7 @@ export function getFeaturedColourways(product: FeaturedProduct): FeaturedProduct
   return prefix ? featuredProducts.filter((item) => item.slug.startsWith(prefix)) : [product];
 }
 
-export function productSizeGuide(product: FeaturedProduct) {
+export function productSizeGuide(product: Pick<FeaturedProduct, "sizes">) {
   if (product.sizes[0]?.startsWith("UK ")) return "/measurements#womens-bottoms";
   if (product.sizes.some((size) => /^\d+R$/.test(size))) return "/measurements#mens-trousers";
   return "/measurements#unisex-tops";

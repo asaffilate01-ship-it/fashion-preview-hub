@@ -57,3 +57,13 @@ test("the studio submits the selected photograph and requires issued access for 
   assert.equal((await finished.json()).status, "completed");
   assert.equal(calls.length, 2);
 });
+
+test("every offered size has body measurements from the store guide", async () => {
+  const { sizeMeasurement } = await import("../lib/size-charts.ts");
+  for (const product of featuredProducts) {
+    for (const size of product.sizes) assert.ok(sizeMeasurement(size), size);
+  }
+  assert.equal(sizeMeasurement("UK 10"), "Waist 68–71 cm · Hips 92–95 cm");
+  assert.equal(sizeMeasurement("34R"), "Waist 86 cm · Inside leg 32 in");
+  assert.equal(sizeMeasurement(""), "");
+});

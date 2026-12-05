@@ -467,11 +467,14 @@ a { color: inherit; text-decoration: none; }
 .retail-quick-add > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 8px; letter-spacing: .09em; text-transform: uppercase; }
 .retail-quick-add > div:first-child a { padding-bottom: 3px; border-bottom: 1px solid currentColor; color: rgba(16,17,15,.62); }
 .retail-size-scroll { display: flex; flex-wrap: wrap; gap: 5px; }
-.retail-size-scroll button { min-width: 43px; min-height: 38px; padding: 0 8px; border: 1px solid rgba(16,17,15,.3); background: #f8f5ef; color: var(--ink); font: inherit; font-size: 8px; font-weight: 650; cursor: pointer; }
+.retail-size-scroll button { min-width: 44px; min-height: 44px; padding: 0 8px; border: 1px solid rgba(16,17,15,.3); background: #f8f5ef; color: var(--ink); font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
 .retail-size-scroll button:hover { border-color: var(--ink); }
 .retail-size-scroll button.is-selected { border-color: var(--ink); background: var(--ink); color: white; }
 .retail-add-button { min-height: 48px; border: 1px solid var(--ink); background: var(--ink); color: white; font: inherit; font-size: 8px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
-.retail-add-button:hover { background: var(--oxblood); }
+.retail-add-button:disabled { opacity: .55; cursor: default; }
+.size-measurement { margin: 6px 0; font-size: 14px; line-height: 1.5; }
+.size-measurement:empty { margin: 0; }
+.retail-add-button:enabled:hover { background: var(--oxblood); }
 .retail-quick-add > small { color: rgba(16,17,15,.5); font-size: 7px; line-height: 1.5; }
 .retail-message { max-width: 1450px; min-height: 22px; margin: 14px auto 4px; color: var(--oxblood); font-family: Georgia, "Times New Roman", serif; font-size: 11px; font-style: italic; }
 .retail-assurance { max-width: 1450px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
@@ -1377,7 +1380,7 @@ footer { padding: 70px 4vw 24px; background: var(--ink); color: #fff; }
   .retail-colourways button { width: 44px; height: 44px; padding: 4px; }
   .retail-product-actions button, .retail-product-actions a { min-height: 56px; padding: 0 12px; }
   .retail-quick-add { padding: 16px; }
-  .retail-size-scroll { padding-bottom: 3px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .retail-size-scroll { padding-bottom: 3px; }
   .retail-size-scroll button { flex: 0 0 auto; }
   .retail-message { margin-top: 12px; }
   .retail-assurance { grid-template-columns: 1fr; }

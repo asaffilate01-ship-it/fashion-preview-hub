@@ -7,6 +7,7 @@ import { useBag } from "@/components/bag-provider";
 import { getFeaturedColourways, productSizeGuide, studioProductId, type FeaturedProduct } from "@/lib/featured-products";
 import styles from "./product-detail.module.css";
 import type { StorefrontProduct } from "@/lib/commerce-types";
+import { sizeMeasurement } from "@/lib/size-charts";
 import { formatGBP } from "@/lib/store";
 
 type Availability = { state: "loading" | "ready" | "soldOut" | "unavailable"; product?: StorefrontProduct };
@@ -99,6 +100,7 @@ export default function ProductDetailClient({ product }: { product: FeaturedProd
               <option value="">Choose your size</option>
               {product.sizes.map((option) => <option key={option} value={option}>{option}</option>)}
             </select>
+            <p className="size-measurement" role="status">{sizeMeasurement(size)}</p>
             <button className={styles.buyButton} type="button" onClick={add} disabled={!available || !size || !bagReady}>
               {availability.state === "loading" ? "Checking availability…" : availability.state === "soldOut" ? "Out of stock" : !available ? "Currently unavailable" : !size ? "Select a size" : "Add to bag"}
             </button>
