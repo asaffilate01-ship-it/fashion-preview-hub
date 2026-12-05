@@ -34,7 +34,13 @@ test("MCP clients can negotiate, discover the catalogue and see a real data outa
   const init = await call("initialize", { protocolVersion: "2025-06-18", clientInfo: { name: "test", version: "1" }, capabilities: {} });
   assert.equal(init.result.serverInfo.name, "kalethon-catalogue");
   const list = await call("tools/list", {});
-  assert.deepEqual(list.result.tools.map((tool) => tool.name), ["search_catalogue"]);
+  assert.deepEqual(list.result.tools.map((tool) => tool.name), ["search_catalogue", "lookup_size_guide"]);
+  const fit = await call("tools/call", { name: "lookup_size_guide", arguments: { size: "uk10" } });
+  const guide = JSON.parse(fit.result.content[0].text);
+  assert.equal(guide.bodyMeasurements, "Waist 68–71 cm · Hips 92–95 cm");
+  assert.equal(guide.guideUrl, "https://kalethon.com/measurements#womens-bottoms");
+  const unknown = await call("tools/call", { name: "lookup_size_guide", arguments: { size: "UK 999" } });
+  assert.equal(unknown.result.isError, true);
   const result = await call("tools/call", { name: "search_catalogue", arguments: { query: "polo" } });
   assert.equal(result.result.isError, true);
   assert.match(result.result.content[0].text, /unavailable/);

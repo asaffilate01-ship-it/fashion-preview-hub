@@ -48,3 +48,5 @@ Configure comma-separated, exact email addresses on the server. Staff assigned m
 ### Catalogue access for AI clients
 
 Connect a Streamable HTTP MCP client to `/api/mcp` on the deployed store. The public `search_catalogue` tool accepts a search query and optional result limit (1–20). It returns current published prices in GBP minor units and product-level availability from the same D1 catalogue used by the storefront. It exposes no order or staff operations. Verify a known SKU and price after binding D1. No model-provider key is needed for this endpoint.
+
+The read-only `lookup_size_guide` tool accepts a garment size label such as `M`, `UK 10` or `34R`. It returns the store’s chart measurements and a link to the relevant conversion table. It works independently of D1. Use `search_catalogue` for product-level availability.
