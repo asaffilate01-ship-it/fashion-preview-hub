@@ -1596,3 +1596,48 @@ footer { padding: 70px 4vw 24px; background: var(--ink); color: #fff; }
 .search-group small.search-offer { color:var(--ink); font-size:.8rem; font-weight:600; }
 .search-group span { min-width:0; overflow-wrap:anywhere; }
 .retail-product-card[id] { scroll-margin-top:9rem; }
+
+/* KALËTHON private edit and mobile shopping dock */
+.kalethon-header-saved { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 44px; }
+.kalethon-header-saved[aria-current="page"] { color: var(--oxblood); }
+.kalethon-mobile-dock { display: none; }
+.kalethon-save-piece { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 44px; border: 1px solid var(--line); background: transparent; color: var(--ink); padding: 10px 14px; font: inherit; font-size: 13px; cursor: pointer; margin-top: 10px; }
+.kalethon-save-piece[aria-pressed="true"] { color: var(--oxblood); border-color: var(--oxblood); }
+.kalethon-save-piece:focus-visible, .kalethon-mobile-dock a:focus-visible, .kalethon-header-saved:focus-visible { outline: 2px solid var(--oxblood); outline-offset: 3px; }
+.kalethon-edit-page { min-height: 100svh; background: var(--paper); color: var(--ink); }
+.kalethon-edit-shell { max-width: 1440px; margin: 0 auto; padding: clamp(36px, 6vw, 88px) clamp(20px, 5vw, 72px) 80px; }
+.kalethon-edit-heading { margin-bottom: 38px; border-bottom: 1px solid var(--line); padding-bottom: 30px; }
+.kalethon-edit-heading h1 { font-family: Georgia, serif; font-size: clamp(48px, 8vw, 100px); font-weight: 400; line-height: 1; margin: 12px 0 20px; letter-spacing: -.045em; }
+.kalethon-edit-heading > p:not(.eyebrow) { max-width: 660px; line-height: 1.6; }
+.kalethon-edit-note { color: #55594f; font-size: 13px; margin-top: 12px; }
+.kalethon-edit-empty { display: grid; justify-items: start; gap: 16px; padding: 42px 0; }
+.kalethon-edit-empty h2 { font-family: Georgia, serif; font-size: clamp(30px, 5vw, 54px); font-weight: 400; }
+.kalethon-edit-empty a { text-decoration: underline; text-underline-offset: 4px; padding: 12px 0; }
+.kalethon-edit-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(20px, 3vw, 42px); margin-top: 24px; }
+.kalethon-edit-grid article { min-width: 0; }
+.kalethon-edit-image { display: block; position: relative; aspect-ratio: 4 / 5; background: var(--bone); overflow: hidden; }
+.kalethon-edit-image img { object-fit: cover; }
+.kalethon-edit-grid h2 { font-family: Georgia, serif; font-size: clamp(20px, 2.2vw, 30px); font-weight: 400; margin: 6px 0; }
+.kalethon-edit-grid article p { font-size: 13px; color: #55594f; margin-top: 10px; }
+@media (max-width: 1150px) {
+  .unified-desktop-nav { display: none!important; }
+  .mobile-menu-trigger { display: inline-flex; }
+  .unified-site-header.site-header { grid-template-columns: 1fr auto; }
+  .unified-site-header.journal-header { justify-content: space-between; }
+}
+@media (max-width: 900px) { .kalethon-edit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  body:has(.kalethon-mobile-dock) { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
+  body:has(.kalethon-mobile-dock) .unified-header-actions > .unified-search,
+  body:has(.kalethon-mobile-dock) .unified-header-actions > .unified-bag,
+  body:has(.kalethon-mobile-dock) .unified-header-actions > .kalethon-header-saved { display: none; }
+  .kalethon-mobile-dock { position: fixed; z-index: 65; inset: auto 0 0; display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); align-items: stretch; padding: 5px max(4px, env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left)); background: var(--paper); color: var(--ink); border-top: 1px solid var(--line); }
+  .kalethon-mobile-dock a { min-height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 10px; line-height: 1.3; text-align: center; text-decoration: none; }
+  .kalethon-mobile-dock a[aria-current="page"] { color: var(--oxblood); font-weight: 700; }
+  .kalethon-dock-icon { position: relative; display: inline-flex; }
+  .kalethon-dock-icon small { position: absolute; top: -5px; right: -9px; min-width: 16px; padding: 1px 3px; background: var(--oxblood); color: white; font-size: 9px; border-radius: 12px; }
+  body:has(.kalethon-mobile-dock) .back-to-top { bottom: calc(78px + env(safe-area-inset-bottom)); }
+  body:has(.kalethon-mobile-dock) .cookie-consent { bottom: calc(70px + env(safe-area-inset-bottom)); max-height: calc(100svh - 84px - env(safe-area-inset-bottom)); }
+  body:not(:has(.kalethon-mobile-dock)) .kalethon-header-saved { display: none; }
+}
+@media (max-width: 540px) { .kalethon-edit-grid { grid-template-columns: 1fr; } }

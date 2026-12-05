@@ -5,6 +5,7 @@ import { productSizeGuide, studioProductId } from "@/lib/featured-products";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useBag } from "@/components/bag-provider";
+import { SavePiece } from "@/components/saved-edit";
 import ResponsiveProductImage from "@/components/responsive-product-image";
 import { formatGBP, type StoreBranding, type StoreColour, type StoreFinish, type StoreSleeve } from "@/lib/store";
 import type { StorefrontProduct } from "@/lib/commerce-types";
@@ -368,6 +369,7 @@ export default function RetailCollection() {
                 </div>
               </div>
               <div className="retail-product-actions">
+                 {selectedColourway.managedId && productDetailSlugs.has(selectedColourway.managedId) && <SavePiece slug={selectedColourway.managedId} />}
                 <button type="button" aria-expanded={isOpen} disabled={!canPurchase} onClick={() => setActiveProduct(isOpen ? null : product.sku)}>{catalogueError ? "Availability unavailable" : !catalogueReady ? "Checking availability…" : !optionPublished ? "Colourway coming soon" : !canPurchase ? "Out of stock" : "Choose size"}</button>
                 <Link href={`/try-on?product=${encodeURIComponent(studioProductId(product.sku, product.id))}&colour=${encodeURIComponent(selectedColourway.colour)}`}>Virtual try-on <span aria-hidden="true">↗</span></Link>
               </div>

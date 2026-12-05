@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, Search, ChevronRight } from "lucide-react";
+import { Menu, Search, ChevronRight, Heart } from "lucide-react";
+import MobileShoppingDock from "@/components/mobile-shopping-dock";
 import BagLink from "@/components/bag-link";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
@@ -26,13 +27,14 @@ export default function SiteNavigation({ home = false }: { home?: boolean }) {
   const pathname = usePathname();
   const active = (href: string) => href.startsWith("/#") ? false : href !== "/" && pathname.startsWith(href);
 
-  return <header className={`${home ? "site-header" : "journal-header"} unified-site-header`}>
+  return <><header className={`${home ? "site-header" : "journal-header"} unified-site-header`}>
     <Link className={home ? "brand" : "journal-brand unified-brand"} href="/" aria-label="KALËTHON home"><Mark/><span>KALËTHON</span></Link>
     <nav className={home ? "primary-nav unified-desktop-nav" : "unified-desktop-nav"} aria-label="Primary navigation">
       {primaryLinks.map((link) => <Link className={active(link.href) ? "is-active" : ""} href={link.href} key={link.href}>{link.label}</Link>)}
     </nav>
     <div className="unified-header-actions">
       <Link className="unified-search" href="/search" aria-label="Search KALËTHON"><Search aria-hidden="true"/><span>Search</span></Link>
+      <Link className="kalethon-header-saved" href="/saved" aria-label="Your saved edit" aria-current={pathname === "/saved" ? "page" : undefined}><Heart size={19} aria-hidden="true"/></Link>
       <BagLink className="unified-bag" />
       <Sheet>
         <SheetTrigger asChild><button className="mobile-menu-trigger" type="button" aria-label="Open navigation"><Menu aria-hidden="true"/><span>Menu</span></button></SheetTrigger>
@@ -43,7 +45,7 @@ export default function SiteNavigation({ home = false }: { home?: boolean }) {
           </nav>
           <div className="mobile-sport-links"><p>Shop by sport</p><div>{sportLinks.map((sport) => <SheetClose asChild key={sport}><Link href={`/sport/${sport.toLowerCase()}`}>{sport}</Link></SheetClose>)}</div></div>
           <nav aria-label="More KALËTHON services" style={{ display: "grid", gap: 12, padding: "16px 4px" }}>
-            {[{ href: "/pro/designer", label: "Team kit designer" }, { href: "/pro/quote", label: "Custom & wholesale enquiries" }, { href: "/measurements", label: "Size guide" }, { href: "/journal", label: "Journal" }, { href: "/contact", label: "Contact and support" }].map((item) => (
+            {[{ href: "/saved", label: "Your saved edit" }, { href: "/pro/designer", label: "Team kit designer" }, { href: "/pro/quote", label: "Custom & wholesale enquiries" }, { href: "/measurements", label: "Size guide" }, { href: "/journal", label: "Journal" }, { href: "/contact", label: "Contact and support" }].map((item) => (
               <SheetClose asChild key={item.href}><Link href={item.href} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 0", borderBottom: "1px solid #ddd" }}>{item.label}<ChevronRight size={16} aria-hidden="true" /></Link></SheetClose>
             ))}
           </nav>
@@ -51,5 +53,5 @@ export default function SiteNavigation({ home = false }: { home?: boolean }) {
         </SheetContent>
       </Sheet>
     </div>
-  </header>;
+  </header><MobileShoppingDock /></>;
 }

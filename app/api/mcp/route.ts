@@ -28,12 +28,14 @@ export async function POST(request: Request) {
     try {
       const products = await getPublishedCatalogue({ seed: false });
       const designs = new Map(featuredProducts.map((piece) => [piece.sku, piece]));
-      const terms = query.toLowerCase().split(/\s+/);
+      const normalize = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+      const terms = normalize(query).split(/[^a-z0-9]+/).filter(Boolean);
+      if (!terms.length) return { isError: true, content: [{ type: "text", text: "Enter a product, category, colour, material or SKU." }] };
       const matches = products.filter((product) => {
         if (inStockOnly && (!product.tracked || product.available <= 0)) return false;
         if (maxPricePence !== undefined && product.price > maxPricePence) return false;
         const piece = designs.get(product.sku);
-        const fields = [product.name, product.category, product.sku, piece?.colour, piece?.material].join(" ").toLowerCase();
+        const fields = normalize([product.name, product.category, product.productType, product.description, product.sku, piece?.colour, piece?.material, piece?.description, ...(piece?.departments ?? [])].join(" "));
         return terms.every((term) => fields.includes(term));
       });
       const items = matches.slice(0, limit).map((product) => {
@@ -41,7 +43,8 @@ export async function POST(request: Request) {
         return {
           name: product.name, sku: product.sku, currency: "GBP", priceMinorUnits: product.price,
           availability: product.tracked ? (product.available > 0 ? "in_stock" : "out_of_stock") : "untracked",
-          designSizes: piece?.sizes,
+          designSizes: piece?.sizes, colour: piece?.colour, material: piece?.material,
+          availabilityScope: "product-level; individual size stock is not verified",
           sizeGuideUrl: piece ? new URL(productSizeGuide(piece), "https://kalethon.com").href : undefined,
           productUrl: piece ? `https://kalethon.com/products/${piece.slug}` : `https://kalethon.com/#product-${encodeURIComponent(product.id)}`,
         };
