@@ -5,10 +5,11 @@ import Link from "next/link";
 import Image from "next/image";
 import { useBag } from "@/components/bag-provider";
 import { SavePiece } from "@/components/saved-edit";
+import FitFinder from "@/components/fit-finder";
 import { getFeaturedColourways, productSizeGuide, studioProductId, type FeaturedProduct } from "@/lib/featured-products";
 import styles from "./product-detail.module.css";
 import type { StorefrontProduct } from "@/lib/commerce-types";
-import { sizeMeasurement } from "@/lib/size-charts";
+import { sizeMeasurement, fitGroupForSizes } from "@/lib/size-charts";
 import { formatGBP } from "@/lib/store";
 
 type Availability = { state: "loading" | "ready" | "soldOut" | "unavailable"; product?: StorefrontProduct };
@@ -16,6 +17,7 @@ type Availability = { state: "loading" | "ready" | "soldOut" | "unavailable"; pr
 export default function ProductDetailClient({ product }: { product: FeaturedProduct }) {
   const { addItem, ready: bagReady } = useBag();
   const colourways = getFeaturedColourways(product);
+  const fitGroup = fitGroupForSizes(product.sizes);
   const [availability, setAvailability] = useState<Availability>({ state: "loading" });
   const [size, setSize] = useState("");
   const [feedback, setFeedback] = useState("");
@@ -110,9 +112,11 @@ export default function ProductDetailClient({ product }: { product: FeaturedProd
             {available && <p className={styles.stockNote}>Available stock is checked by product; individual size availability is not yet guaranteed.</p>}
             {feedback && <Link href="/bag" style={{ display: "inline-block", marginTop: 6, color: "inherit", textDecoration: "underline" }}>View bag ↗</Link>}
           </div>
+          {fitGroup && <details style={{ marginTop: 24 }}><summary style={{ cursor: "pointer", padding: "14px 0", fontSize: 15 }}>Find your chart size ↗</summary><FitFinder group={fitGroup} allowedSizes={product.sizes} isSet={product.category === "Sets"} onSelect={(next) => { setSize(next); setFeedback(""); }}/></details>}
           <div style={{ marginTop: 30, lineHeight: 1.9, fontSize: 14 }}>
             <p>Review your order total at checkout. For a delivery date or a sizing question, contact the team.</p>
             <Link href={`/try-on?product=${encodeURIComponent(studioProductId(product.slug, product.productId))}&colour=${encodeURIComponent(product.colour)}`} style={{ display: "inline-block", marginTop: 15, color: "inherit" }}>Explore virtual try-on ↗</Link>
+            <p><Link href={`/looks?piece=${encodeURIComponent(product.slug)}`} style={{ textDecoration: "underline" }}>Explore coordinated looks ↗</Link></p>
           </div>
         </section>
       </div>
