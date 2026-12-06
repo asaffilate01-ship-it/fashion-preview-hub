@@ -34,7 +34,7 @@ test("MCP clients can negotiate, discover the catalogue and see a real data outa
   const init = await call("initialize", { protocolVersion: "2025-06-18", clientInfo: { name: "test", version: "1" }, capabilities: {} });
   assert.equal(init.result.serverInfo.name, "kalethon-catalogue");
   const list = await call("tools/list", {});
-  assert.deepEqual(list.result.tools.map((tool) => tool.name), ["search_catalogue", "lookup_size_guide"]);
+  assert.deepEqual(list.result.tools.map((tool) => tool.name), ["search_catalogue", "lookup_size_guide", "find_style_pieces", "compare_style_pieces"]);
   const fit = await call("tools/call", { name: "lookup_size_guide", arguments: { size: "uk10" } });
   const guide = JSON.parse(fit.result.content[0].text);
   assert.equal(guide.bodyMeasurements, "Waist 68–71 cm · Hips 92–95 cm");
@@ -44,4 +44,9 @@ test("MCP clients can negotiate, discover the catalogue and see a real data outa
   const result = await call("tools/call", { name: "search_catalogue", arguments: { query: "polo" } });
   assert.equal(result.result.isError, true);
   assert.match(result.result.content[0].text, /unavailable/);
+  const stylist = await call("tools/call", { name: "find_style_pieces", arguments: { occasion: "golf", maxPricePence: 10000 } });
+  assert.equal(stylist.result.isError, true);
+  assert.match(stylist.result.content[0].text, /unavailable/);
+  const duplicate = await call("tools/call", { name: "compare_style_pieces", arguments: { slugs: ["court-polo-bone", "court-polo-bone"] } });
+  assert.equal(duplicate.result.isError, true);
 });

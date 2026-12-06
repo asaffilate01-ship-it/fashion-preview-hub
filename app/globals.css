@@ -1619,7 +1619,7 @@ footer { padding: 70px 4vw 24px; background: var(--ink); color: #fff; }
 .kalethon-edit-image img { object-fit: cover; }
 .kalethon-edit-grid h2 { font-family: Georgia, serif; font-size: clamp(20px, 2.2vw, 30px); font-weight: 400; margin: 6px 0; }
 .kalethon-edit-grid article p { font-size: 13px; color: #55594f; margin-top: 10px; }
-@media (max-width: 1150px) {
+@media (max-width: 1280px) {
   .unified-desktop-nav { display: none!important; }
   .mobile-menu-trigger { display: inline-flex; }
   .unified-site-header.site-header { grid-template-columns: 1fr auto; }

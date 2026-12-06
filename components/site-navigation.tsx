@@ -15,6 +15,7 @@ const primaryLinks = [
   { href: "/collections/fight", label: "Fight" },
   { href: "/collections/team-pro", label: "Team & Pro" },
   { href: "/try-on", label: "Virtual room" },
+  { href: "/stylist", label: "Style studio" },
 ] as const;
 
 const sportLinks = ["Tennis", "Golf", "Padel", "Pickleball", "Running", "Training"] as const;
@@ -41,7 +42,7 @@ export default function SiteNavigation({ home = false }: { home?: boolean }) {
         <SheetContent className="mobile-navigation-sheet" side="right">
           <SheetHeader className="mobile-navigation-heading"><SheetTitle><Mark/><span>KALËTHON</span></SheetTitle><SheetDescription>Luxury lifestyle, performance and craftsmanship.</SheetDescription></SheetHeader>
           <nav className="mobile-navigation-links" aria-label="Mobile navigation">
-            {primaryLinks.map((link, index) => <SheetClose asChild key={link.href}><Link className={active(link.href) ? "is-active" : ""} href={link.href}><small>0{index + 1}</small><span>{link.label}</span><b>↗</b></Link></SheetClose>)}
+            {primaryLinks.map((link, index) => <SheetClose asChild key={link.href}><Link className={active(link.href) ? "is-active" : ""} href={link.href}><small>{String(index + 1).padStart(2, "0")}</small><span>{link.label}</span><b>↗</b></Link></SheetClose>)}
           </nav>
           <div className="mobile-sport-links"><p>Shop by sport</p><div>{sportLinks.map((sport) => <SheetClose asChild key={sport}><Link href={`/sport/${sport.toLowerCase()}`}>{sport}</Link></SheetClose>)}</div></div>
           <nav aria-label="More KALËTHON services" style={{ display: "grid", gap: 12, padding: "16px 4px" }}>

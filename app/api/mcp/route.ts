@@ -5,6 +5,7 @@ import { z } from "zod";
 import { getPublishedCatalogue } from "@/db/commerce";
 import { featuredProducts, productSizeGuide } from "@/lib/featured-products";
 import { rateLimitResponse } from "@/lib/rate-limit";
+import { stylePieces, filterStylePieces, comparisonSlugs, styleOccasions, styleSorts, type StylePiece } from "@/lib/style-discovery";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +66,49 @@ export async function POST(request: Request) {
     return { content: [{ type: "text", text: JSON.stringify({
       ...measurements, guideUrl: new URL(guidePath, "https://kalethon.com").href,
     }) }] };
+  });
+  const describePiece = ({ design, price, availability }: StylePiece) => ({
+    slug: design.slug, sku: design.sku, name: design.title, colour: design.colour, material: design.material,
+    currency: "GBP", priceMinorUnits: price, availability, availabilityScope: "product-level; size-level stock is not verified",
+    designSizes: design.sizes, finish: design.finish, productUrl: `https://kalethon.com/products/${design.slug}`,
+    sizeGuideUrl: new URL(productSizeGuide(design), "https://kalethon.com").href,
+  });
+  const unavailable = () => ({ isError: true as const, content: [{ type: "text" as const, text: "The live catalogue is unavailable. Prices and availability could not be verified." }] });
+  server.registerTool("find_style_pieces", {
+    description: "Find published KALËTHON designs for a shopping brief using factual filters. Returns exact catalogue links, unit prices and product-level stock. Design sizes are not size-level availability. No orders or customer data.",
+    inputSchema: {
+      query: z.string().trim().max(100).optional(),
+      department: z.enum(["men", "women", "sport"]).optional(),
+      colour: z.enum(["Bone", "Ink", "Navy", "Oxblood", "Sage", "Stone"]).optional(),
+      size: z.string().trim().min(1).max(16).optional(),
+      occasion: z.enum(styleOccasions).optional(),
+      maxPricePence: z.number().int().nonnegative().max(1000000).optional(),
+      inStockOnly: z.boolean().optional(),
+      sort: z.enum(styleSorts).optional(),
+      limit: z.number().int().min(1).max(20).default(8),
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  }, async ({ limit, ...filters }) => {
+    try {
+      const catalogue = await getPublishedCatalogue({ seed: false });
+      const matches = filterStylePieces(stylePieces(featuredProducts, catalogue), filters);
+      return { content: [{ type: "text", text: JSON.stringify({ total: matches.length, items: matches.slice(0, limit).map(describePiece) }) }] };
+    } catch { return unavailable(); }
+  });
+  server.registerTool("compare_style_pieces", {
+    description: "Compare two or three distinct published product slugs from KALËTHON. Does not imply exact fit or size-level stock. Read only.",
+    inputSchema: { slugs: z.array(z.string().regex(/^[a-z0-9-]{1,80}$/)).min(2).max(3) },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  }, async ({ slugs }) => {
+    const distinct = comparisonSlugs(slugs);
+    if (distinct.length < 2) return { isError: true, content: [{ type: "text", text: "Choose at least two distinct product slugs." }] };
+    try {
+      const catalogue = await getPublishedCatalogue({ seed: false });
+      const bySlug = new Map(stylePieces(featuredProducts, catalogue).map((item) => [item.design.slug, item]));
+      const items = distinct.flatMap((slug) => { const item = bySlug.get(slug); return item ? [describePiece(item)] : []; });
+      if (items.length !== distinct.length) return { isError: true, content: [{ type: "text", text: "One or more selected designs are not published. Search for current pieces first." }] };
+      return { content: [{ type: "text", text: JSON.stringify({ items }) }] };
+    } catch { return unavailable(); }
   });
   const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true, maxRequestBodySize: 8192 });
   await server.connect(transport);

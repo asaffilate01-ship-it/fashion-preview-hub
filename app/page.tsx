@@ -193,6 +193,7 @@ export default function Home() {
             ))}
           </div>
           <a className="button dark" href="#pieces">Shop the standard colourways <Arrow /></a>
+          <Link className="button dark" href="/stylist">Find your edit <Arrow /></Link>
         </div>
       </section>
 
@@ -320,7 +321,7 @@ export default function Home() {
           <span>KALËTHON</span>
         </div>
         <div className="footer-links">
-          <div><p>Shop</p><a href="#pieces">Finished colourways</a><a href="#collections">Sport collections</a><a href="#hoodies">Hoodies</a>{collections.map((collection) => <Link href={`/sport/${collection.id}`} key={collection.id}>{collection.name}</Link>)}</div>
+          <div><p>Shop</p><a href="#pieces">Finished colourways</a><Link href="/stylist">Style Studio</Link><a href="#collections">Sport collections</a><a href="#hoodies">Hoodies</a>{collections.map((collection) => <Link href={`/sport/${collection.id}`} key={collection.id}>{collection.name}</Link>)}</div>
           <div><p>KALËTHON</p><a href="#story">Our standard</a><a href="#story">Materials</a><a href="#story">Care</a><Link href="/journal">Journal</Link></div>
           <div><p>Client service</p><Link href="/contact">Contact and questions</Link><a href="mailto:hello@kalethon.com">hello@kalethon.com</a><Link href="/legal/delivery">Delivery</Link><Link href="/delivery-to">Where we deliver</Link><Link href="/legal/returns-and-refunds">Returns & refunds</Link><Link href="/measurements">Measurements & size guide</Link><SocialLinks /></div>
           <div><p>Legal & privacy</p><Link href="/legal/terms-and-conditions">Terms</Link><Link href="/legal/privacy-policy">Privacy</Link><Link href="/legal/cookie-policy">Cookies</Link><Link href="/legal/accessibility">Accessibility</Link><CookieSettingsButton /></div>
