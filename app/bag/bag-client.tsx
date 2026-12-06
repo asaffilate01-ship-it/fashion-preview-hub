@@ -25,15 +25,17 @@ export default function BagClient() {
   const [verifying, setVerifying] = useState(true);
   const [catalogue, setCatalogue] = useState<StorefrontProduct[] | null>(null);
   const [catalogueError, setCatalogueError] = useState(false);
+  const [ordersOpen, setOrdersOpen] = useState<boolean|null>(null);
   const [attempt, setAttempt] = useState(0);
   const hasItems = items.length > 0;
   const lines = reviewBag(items, catalogue ?? []);
-  const canCheckout = Boolean(catalogue) && hasItems && lines.every((line) => !line.problem) && items.length <= 12;
+  const canCheckout = ordersOpen === true && Boolean(catalogue) && hasItems && lines.every((line) => !line.problem) && items.length <= 12;
   const subtotal = catalogue && lines.every((line) => line.product)
     ? lines.reduce((sum, line) => sum + line.product!.price * line.item.quantity, 0) : null;
   const refresh = () => {
     setCatalogue(null);
     setCatalogueError(false);
+    setOrdersOpen(null);
     setTermsAccepted(false);
     setAttempt((value) => value + 1);
   };
@@ -41,6 +43,12 @@ export default function BagClient() {
   useEffect(() => {
     if (!ready || !hasItems || verifying) return;
     const controller = new AbortController();
+    fetch("/api/store-status", { signal: controller.signal, cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (!controller.signal.aborted) setOrdersOpen(data.ordersOpen === true);
+      }).catch(() => { if (!controller.signal.aborted) setOrdersOpen(false); });
     fetch("/api/catalog?review=1", { signal: controller.signal, cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) throw new Error();
@@ -214,10 +222,12 @@ export default function BagClient() {
       {catalogueError ? <p className="bag-error" role="alert">Current prices and stock could not be checked. <button type="button" className="bag-retry" onClick={refresh}>Try again</button></p>
         : !catalogue ? <p role="status">Checking prices and stock…</p> : null}
       {items.length > 12 && <p className="bag-error" role="alert">Checkout accepts up to 12 design and size combinations per order.</p>}
+      {ordersOpen === false && <p className="bag-error" role="status">Online ordering is currently unavailable. Your pieces remain in your bag. <button type="button" className="bag-retry" onClick={refresh}>Check again</button> or <Link href="/contact">contact the team</Link>.</p>}
+      {ordersOpen === null && <p role="status">Checking ordering availability…</p>}
       <p>Review the final total in Stripe before paying.</p>
       <label><input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} /><span>I have checked every specification and agree to the <Link href="/legal/terms-and-conditions" target="_blank">terms</Link> and <Link href="/legal/returns-and-refunds" target="_blank">returns policy</Link>.</span></label>
       <label><input type="checkbox" checked={marketingConsent} onChange={(event) => setMarketingConsent(event.target.checked)} /><span>Send me occasional KALËTHON news. Optional.</span></label>
-      <button type="button" disabled={!termsAccepted || !canCheckout || verifying || cancelUnconfirmed || paymentPending || busy} onClick={checkout}>{busy ? "Opening secure checkout…" : "Continue to secure checkout"}</button>
+      <button type="button" disabled={!termsAccepted || !canCheckout || verifying || cancelUnconfirmed || paymentPending || busy} onClick={checkout}>{busy ? "Opening secure checkout…" : ordersOpen === null ? "Checking ordering availability…" : ordersOpen === false ? "Ordering unavailable" : "Continue to secure checkout"}</button>
       {message && <p className="bag-error" role="alert">{message}</p>}
       <small>Stock is reserved when secure checkout opens. Use the return link in Stripe to cancel checkout and release your pieces.</small>
     </aside>

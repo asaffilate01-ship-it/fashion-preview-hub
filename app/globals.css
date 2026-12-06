@@ -1641,3 +1641,18 @@ footer { padding: 70px 4vw 24px; background: var(--ink); color: #fff; }
   body:not(:has(.kalethon-mobile-dock)) .kalethon-header-saved { display: none; }
 }
 @media (max-width: 540px) { .kalethon-edit-grid { grid-template-columns: 1fr; } }
+
+/* Reconciled campaign and search accessibility — preserve the KALËTHON palette. */
+.hero-controls { flex-wrap:wrap; gap:10px 16px; max-width:calc(100% - 40px); }
+.hero-dots { align-items:center; gap:4px; }
+.hero-dots button,.hero-dots button.is-active { width:44px; height:44px; overflow:visible; background:transparent; }
+.hero-dots button::before { content:""; position:absolute; left:4px; right:4px; height:2px; top:21px; background:rgba(255,255,255,.55); }
+.hero-dots button.is-active::after { inset:auto 4px; top:21px; height:2px; background:white; }
+.hero-autoplay-toggle { min-height:44px; background:rgba(16,17,15,.75); color:white; padding:8px 12px; border:1px solid rgba(255,255,255,.8); font-size:12px; cursor:pointer; }
+.hero-autoplay-toggle:disabled { cursor:default; }
+.hero-controls button:focus-visible,.hero-arrow:focus-visible,.hero-content a:focus-visible { outline:3px solid white; outline-offset:3px; box-shadow:0 0 0 6px #10110f; }
+.search-quick-links { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:8px; }
+.search-quick-links a { display:inline-flex; align-items:center; min-height:44px; padding:8px 14px; border:1px solid var(--line); background:var(--paper); color:var(--ink); font-size:13px; }
+.search-quick-links a:focus-visible,.search-heading :is(input,button):focus-visible { outline:2px solid var(--oxblood); outline-offset:3px; }
+.search-heading input { font-size:16px; }
+@media (max-width:640px) { .hero-controls { gap:4px 10px; } .hero-index { display:none; } .search-heading button { min-width:82px; } }

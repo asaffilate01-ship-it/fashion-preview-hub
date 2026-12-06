@@ -11,6 +11,7 @@ import {
 } from "@/lib/store";
 import { recoverExpiredCheckoutStock } from "@/lib/recover-checkout-stock";
 import { stripeConnection } from "@/lib/stripe-connection";
+import { checkoutPolicy } from "@/lib/checkout-policy";
 import { getCommerceProductForCheckout, reserveCheckoutStock } from "@/db/commerce";
 import { featuredProducts } from "@/lib/featured-products";
 import { rateLimitResponse } from "@/lib/rate-limit";
@@ -66,7 +67,8 @@ async function resolveProduct(item: BagItem): Promise<ResolvedProduct | null> {
       item.fit !== "Regular" ||
       !featured.sizes.includes(item.size)
     )) return null;
-    if (Boolean(managed.tracked) && Number(managed.available) < item.quantity) return null;
+    if (!Number.isSafeInteger(Number(managed.price)) || Number(managed.price) < 0) return null;
+    if (Boolean(managed.tracked) && (!Number.isSafeInteger(Number(managed.available)) || Number(managed.available) < item.quantity)) return null;
     return {
       name: managed.name,
       image: managed.image,
@@ -97,7 +99,9 @@ export async function POST(request: Request) {
   if (limited) return limited;
 
   const stripe = stripeConnection();
-  if (!stripe) return NextResponse.json({ code: "not_configured", message: "Secure checkout is temporarily unavailable while the live payment connection is completed." }, { status: 503 });
+  const policy = checkoutPolicy(process.env);
+  if (!policy.enabled) return NextResponse.json({ code: "ordering_paused", message: "Online ordering is paused. Your selection remains in your bag." }, { status: 503 });
+  if (!stripe || !policy.webhookReady) return NextResponse.json({ code: "not_configured", message: "Secure checkout is temporarily unavailable while the live payment connection is completed." }, { status: 503 });
   try {
     const body = await request.json().catch(() => null) as Record<string, unknown> | null;
     if (!body || typeof body !== "object") return NextResponse.json({ message: "Invalid order." }, { status: 400 });
@@ -124,9 +128,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: "There is not enough stock for the quantities in your bag. Please reduce the quantity." }, { status: 409 });
     }
     const holds = Array.from(requested, ([sku, line]) => ({ sku, ...line })).filter((line) => line.tracked);
-    if (holds.length && !process.env.STRIPE_WEBHOOK_SECRET) {
-      return NextResponse.json({ message: "Checkout is temporarily unavailable." }, { status: 503 });
-    }
     const origin = storefrontOrigin(request);
     const form = new URLSearchParams();
     form.set("mode", "payment");

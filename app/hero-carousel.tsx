@@ -47,6 +47,12 @@ const slides = [
 ];
 
 const SLIDE_DURATION_MS = 6000;
+const motionSnapshot = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+function subscribeMotion(callback: () => void) {
+  const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+  query.addEventListener("change", callback);
+  return () => query.removeEventListener("change", callback);
+}
 
 function Arrow() {
   return <span aria-hidden="true">↗</span>;
@@ -55,7 +61,11 @@ function Arrow() {
 export default function HeroCarousel() {
   const [api, setApi] = React.useState<CarouselApi>();
   const [current, setCurrent] = React.useState(0);
-  const [paused, setPaused] = React.useState(false);
+  const [manualPaused, setManualPaused] = React.useState(false);
+  const [hovered, setHovered] = React.useState(false);
+  const [focused, setFocused] = React.useState(false);
+  const reducedMotion = React.useSyncExternalStore(subscribeMotion, motionSnapshot, () => true);
+  const paused = manualPaused || hovered || focused || reducedMotion;
   const videoRefs = React.useRef<Array<HTMLVideoElement | null>>([]);
 
   React.useEffect(() => {
@@ -82,17 +92,15 @@ export default function HeroCarousel() {
   }, [api]);
 
   React.useEffect(() => {
-    if (!api || paused || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!api || paused) return;
     const timer = window.setTimeout(() => api.scrollNext(), SLIDE_DURATION_MS);
     return () => window.clearTimeout(timer);
   }, [api, current, paused]);
 
   React.useEffect(() => {
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
     videoRefs.current.forEach((video, index) => {
       if (!video) return;
-      if (index === current && !paused && !reduceMotion) {
+      if (index === current && !paused) {
         void video.play().catch(() => undefined);
       } else {
         video.pause();
@@ -106,15 +114,15 @@ export default function HeroCarousel() {
       id="top"
       aria-label="KALËTHON campaign carousel"
       data-paused={paused ? "true" : "false"}
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocusCapture={() => setPaused(true)}
-      onBlurCapture={() => setPaused(false)}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocusCapture={() => setFocused(true)}
+      onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}
     >
       <Carousel className="hero-carousel" opts={{ loop: true, duration: 32 }} setApi={setApi}>
         <CarouselContent className="hero-carousel-content">
           {slides.map((slide, index) => (
-            <CarouselItem className="hero-carousel-item" key={slide.image} aria-hidden={current !== index}>
+            <CarouselItem className="hero-carousel-item" key={slide.image} aria-hidden={current !== index} inert={current !== index}>
               <article className={`hero-slide hero-slide-${index + 1}`}>
                 <div
                   className="hero-slide-media"
@@ -161,10 +169,11 @@ export default function HeroCarousel() {
                 className={current === index ? "is-active" : ""}
                 aria-label={`Show campaign slide ${index + 1}`}
                 aria-current={current === index ? "true" : undefined}
-                onClick={() => api?.scrollTo(index)}
+                onClick={() => { setManualPaused(true); api?.scrollTo(index); }}
               />
             ))}
           </div>
+          <button type="button" className="hero-autoplay-toggle" disabled={reducedMotion} onClick={()=>setManualPaused(value=>!value)}>{reducedMotion ? "Motion reduced" : manualPaused ? "Resume autoplay" : "Pause autoplay"}</button>
           <span className="hero-index">0{current + 1} / 0{slides.length}</span>
         </div>
 

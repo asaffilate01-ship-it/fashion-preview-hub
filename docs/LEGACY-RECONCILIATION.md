@@ -1,0 +1,12 @@
+# December 2026 — historical PR reconciliation
+
+PRs #1, #2 and #3 diverged from the current production-source branch. This merge uses the latest main tree plus reviewed changes, and preserves the original branch tips in the merge ancestry. It is not a blind replay of the old stack.
+
+- #1: adopt original DESIGN.md and AGENTS.md; reimplement persistent campaign autoplay control, independent hover/focus/reduced-motion handling, inert inactive slides, touch targets and focus visibility. Retain current quality.yml rather than resurrect the duplicate workflow.
+- #2: retain current featured variant validation, stock reservation/release ledger, signed webhook and idempotency, full line-item pagination, cancellation and payment confirmation. Do not restore the old static product map, obsolete checkout/status endpoint or pre-reservation decrement path. Introduce a pause switch and require webhook secret for every new checkout. CHECKOUT_ENABLED absent preserves existing configured operation; true permits normal checks, other explicit values pause new checkouts. This intentionally differs from the old mandatory opt-in so existing configured stores do not unexpectedly stop solely because a new env variable is absent.
+- #3: reimplement public store-status as read-only, no-seed, no-store availability hint; wire the bag to it. No keys or stock counts disclosed. Add curated aliases, accent/punctuation normalization and relevance scoring to current publication-aware search, Style Studio, and read-only MCP search. Keep exact product routes and safe editorial fallback. Remove unverified sport listing offers/prices; future designs labelled previews. Update stale bespoke copy.
+- Keep all current main features, including the latest development releases, migration files, provider adapters and administration. No production migration, credential, payment or paid AI call.
+
+Manual launch gate remains: confirm actual host, D1, Stripe test transaction/webhook/order reconciliation, email, returns, shipping/tax, gateway security, physical device accessibility. Pooled inventory is not size-level availability. Review the release readiness page at /admin/readiness.
+
+Benchmarks: Baymard search/mobile UX, Medusa Next.js starter, R² Commerce; original first-party code, no template copied. Next: size-specific inventory migration and reservation plan; customer identity/wardrobe sync; browser automation and provider budgets.

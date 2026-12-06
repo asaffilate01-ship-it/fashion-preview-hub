@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import SocialLinks from "@/components/social-links";
 import { getSportCollection, sportCollections } from "@/lib/sports";
 import SiteNavigation from "@/components/site-navigation";
+import { featuredProducts } from "@/lib/featured-products";
 
 export function generateStaticParams() {
   return sportCollections.map(({ slug }) => ({ slug }));
@@ -26,30 +27,13 @@ export default async function SportPage({ params }: { params: Promise<{ slug: st
   const { slug } = await params;
   const collection = getSportCollection(slug);
   if (!collection) notFound();
+  const designFor = (name: string) => featuredProducts.find(piece=>piece.title === name);
   const structuredData = {
     "@context": "https://schema.org", "@type": "CollectionPage", name: `${collection.name} Clothing`,
     description: collection.description, url: `https://kalethon.com/sport/${collection.slug}`,
     mainEntity: {
       "@type": "ItemList",
-      itemListElement: collection.products.map((product, index) => ({
-        "@type": "ListItem",
-        position: index + 1,
-        item: {
-          "@type": "Product",
-          name: product.name,
-          description: product.detail,
-          category: product.category,
-          image: `https://kalethon.com${collection.image}`,
-          brand: { "@type": "Brand", name: "KALËTHON" },
-          offers: {
-            "@type": "Offer",
-            priceCurrency: "GBP",
-            price: product.price.replace("£", ""),
-            availability: "https://schema.org/PreOrder",
-            url: `https://kalethon.com/#pieces`,
-          },
-        },
-      })),
+      itemListElement: collection.products.flatMap(product => { const design = designFor(product.name); return design ? [design] : []; }).map((design,index)=>({ "@type":"ListItem", position:index+1, name:design.title, url:`https://kalethon.com/products/${design.slug}` })),
     },
   };
   return <main className="sport-page">
@@ -60,7 +44,7 @@ export default async function SportPage({ params }: { params: Promise<{ slug: st
     <nav className="sport-switcher" aria-label="Other sports">{sportCollections.map((sport) => <Link className={sport.slug === collection.slug ? "is-active" : ""} href={`/sport/${sport.slug}`} key={sport.slug}>{sport.name}</Link>)}</nav>
     <section className="sport-products" id="sport-products">
       <div className="sport-products-heading"><p className="eyebrow">KALËTHON / {collection.name}</p><h2>Built for the sport.<br/><em>Composed for life.</em></h2></div>
-      <div className="sport-product-grid">{collection.products.map((product, index) => <article key={product.name}><span>0{index + 1} / {product.category}</span><div><h3>{product.name}</h3><p>{product.detail}</p></div><strong>{product.price}</strong><Link href="/#pieces">Shop colourways <b>↗</b></Link></article>)}</div>
+      <div className="sport-product-grid">{collection.products.map((product, index) => <article key={product.name}><span>0{index + 1} / {product.category}</span><div><h3>{product.name}</h3><p>{product.detail}</p></div>{designFor(product.name) ? <><strong>Price and stock on product page</strong><Link href={`/products/${designFor(product.name)!.slug}`}>View design <b>↗</b></Link></> : <><strong>Range preview</strong><Link href="/contact">Enquire about this design <b>↗</b></Link></>}</article>)}</div>
     </section>
     <section className="sport-next"><p>Other sports that fit KALËTHON</p><h2>Racket sport, golf, running and training are the core. Future edits can add <em>cycling, rowing, yoga and travel athletics</em> once their specialist fits and materials are properly developed.</h2></section>
     <footer className="journal-footer"><Link href="/">KALËTHON</Link><p>Poise in motion.</p><SocialLinks /></footer>
