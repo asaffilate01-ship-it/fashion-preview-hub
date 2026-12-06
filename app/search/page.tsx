@@ -3,6 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import SiteNavigation from "@/components/site-navigation";
 import { featuredProducts } from "@/lib/featured-products";
+import { catalogueSearchScore, designSearchFields } from "@/lib/style-discovery";
 import { getPublishedCatalogue } from "@/db/commerce";
 import { formatGBP } from "@/lib/store";
 import { journalArticles } from "@/lib/journal";
@@ -16,29 +17,24 @@ export const metadata: Metadata = { title: "Search", description: "Search KALËT
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q = "" } = await searchParams;
   const safeQuery = typeof q === "string" ? q.trim().slice(0, 100) : "";
-  const normalize = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  const terms = normalize(safeQuery).split(/[^a-z0-9]+/).filter(Boolean);
-  const matches = (fields: string[]) => {
-    const text = normalize(fields.join(" "));
-    return (!safeQuery || terms.length > 0) && terms.every((term) => text.includes(term));
-  };
+  const matches = (fields: string[]) => catalogueSearchScore(safeQuery, fields[0] ?? "", fields) >= 0;
   const published = await getPublishedCatalogue({ seed: false }).catch(() => null);
   const bySku = new Map(featuredProducts.map(piece => [piece.sku, piece]));
-  const editorialFields = (piece: typeof featuredProducts[number]) => [
-    piece.title, piece.category, piece.colour, piece.material, piece.description, piece.sku, ...piece.departments, ...piece.sizes,
-  ];
+  const editorialFields = designSearchFields;
   const garments = published === null ? featuredProducts.filter(piece => matches(editorialFields(piece))).map(piece => ({
-    href: `/products/${piece.slug}`, title: piece.title, image: piece.image, subtitle: `${piece.colour} · ${piece.material}`, offer: "",
+    href: `/products/${piece.slug}`, title: piece.title, image: piece.image, subtitle: `${piece.colour} · ${piece.material}`, offer: "", score: catalogueSearchScore(safeQuery,piece.title,editorialFields(piece)),
   })) : published.flatMap(product => {
     const piece = bySku.get(product.sku);
-    if (!matches([product.name, product.category, product.productType, product.sku, product.description,
-      ...(piece ? editorialFields(piece) : [])])) return [];
+    const score = catalogueSearchScore(safeQuery,product.name,[product.name, product.category, product.productType, product.sku, product.description,
+      ...(piece ? editorialFields(piece) : [])]);
+    if (score < 0) return [];
     return [{
       href: piece ? `/products/${piece.slug}` : `/#product-${encodeURIComponent(product.id)}`,
-      title: product.name, image: product.image, subtitle: piece ? `${piece.colour} · ${piece.material}` : product.productType,
+      title: product.name, image: product.image, subtitle: piece ? `${piece.colour} · ${piece.material}` : product.productType, score,
       offer: `${formatGBP(product.price)} · ${product.tracked ? (product.available > 0 ? "Product stock available" : "Out of stock") : "Stock not tracked"}`,
     }];
   });
+  garments.sort((a,b)=>b.score-a.score);
   const sports = sportCollections.filter((sport) => matches([sport.name, sport.description, ...sport.products.map((product) => product.name)]));
   const stories = journalArticles.filter((article) => matches([article.title, article.dek, article.category, ...article.keywords]));
   const departments = kalethonDepartments.filter((department) => matches([
@@ -48,7 +44,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const resultCount = garments.length + sports.length + stories.length + departments.length;
   return <main className="search-page">
     <SiteNavigation />
-    <section className="search-heading"><p className="eyebrow">Find your KALËTHON</p><h1>Search fashion,<br/><em>sport and leather.</em></h1><form action="/search"><label htmlFor="site-search">What are you looking for?</label><div><input id="site-search" name="q" defaultValue={safeQuery} placeholder="Try sage hoodie, leather bags or cricket…" maxLength={100}/><button type="submit">Search</button></div></form></section>
+    <section className="search-heading"><p className="eyebrow">Find your KALËTHON</p><h1>Search fashion,<br/><em>sport and leather.</em></h1><form action="/search"><label htmlFor="site-search">What are you looking for?</label><div><input id="site-search" name="q" defaultValue={safeQuery} placeholder="Try sage hoodie, leather bags or cricket…" maxLength={100}/><button type="submit">Search</button></div></form><nav className="search-quick-links" aria-label="Suggested searches">{["Polo","Zip-up hoodie","T-shirt","Jogging bottoms","Tennis","Leather"].map(term=><Link key={term} href={`/search?q=${encodeURIComponent(term)}`}>{term}</Link>)}</nav></section>
     <section className="search-results" aria-live="polite"><p><Link href="/concierge" style={{ textDecoration: "underline", textUnderlineOffset: 4 }}>Need styling inspiration? Describe your edit ↗</Link></p><p><Link href={`/stylist?q=${encodeURIComponent(safeQuery)}`} style={{ textDecoration: "underline", textUnderlineOffset: 4 }}>Refine by colour, design size, occasion and budget in Style Studio ↗</Link></p><p>{safeQuery ? `${resultCount} results for “${safeQuery}”` : "Browse everything"}</p>
       {published === null && <aside className="search-service" role="status">Live product prices and stock are temporarily unavailable. You can still browse collection guides.</aside>}
       {resultCount === 0 && <div className="search-empty"><h2>No exact match yet.</h2><p>Try a garment, sport, colour or fabric, or browse the finished collection.</p><Link href="/#pieces">Shop all garments ↗</Link></div>}

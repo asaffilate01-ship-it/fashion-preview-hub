@@ -5,6 +5,7 @@ import ts from "typescript";
 import { emptyBrief, briefJsonSchema, readModelBrief } from "../lib/concierge-brief.ts";
 import { conciergeProviders, conciergeProviderLabels } from "../lib/concierge-providers.ts";
 import { featuredProducts } from "../lib/featured-products.ts";
+import { checkoutPolicy } from "../lib/checkout-policy.ts";
 
 function compile(path, dependencies, globals = {}) {
   const source=readFileSync(new URL("../"+path,import.meta.url),"utf8");
@@ -56,7 +57,7 @@ test("readiness distinguishes verified reads, configuration and manual checks wi
   const env={STRIPE_SECRET_KEY:"sk_test_fake",STRIPE_WEBHOOK_SECRET:"whsec_hidden",RESEND_API_KEY:"resend_hidden",ORDER_EMAIL_FROM:"orders@example.test",FASHN_API_KEY:"fashn_hidden"};
   let products=null,calls=0;
   const readiness=compile("lib/release-readiness.ts",{
-    "@/lib/featured-products":{featuredProducts},"@/lib/stripe-connection":{stripeConnection:()=>({endpoint:"private",headers:{Authorization:env.STRIPE_SECRET_KEY}})},
+    "@/lib/checkout-policy":{checkoutPolicy},"@/lib/featured-products":{featuredProducts},"@/lib/stripe-connection":{stripeConnection:()=>({endpoint:"private",headers:{Authorization:env.STRIPE_SECRET_KEY}})},
     "@/lib/invoice-preparation":{parseVerifiedSeller:()=>{throw new Error("missing");}},
     "@/lib/concierge-provider":{availableConciergeProviders:()=>["claude"]},"@/lib/concierge-providers":{conciergeProviderLabels},
     "@/db/commerce":{getPublishedCatalogue:async(options)=>{calls++;assert.deepEqual(options,{seed:false});if(products===null) throw Error("missing DB");return products;}},

@@ -1,6 +1,7 @@
 import type { StorefrontProduct } from "./commerce-types";
 import { featuredProducts } from "@/lib/featured-products";
 import { stripeConnection } from "@/lib/stripe-connection";
+import { checkoutPolicy } from "@/lib/checkout-policy";
 import { parseVerifiedSeller } from "@/lib/invoice-preparation";
 import { availableConciergeProviders } from "@/lib/concierge-provider";
 import { conciergeProviderLabels } from "@/lib/concierge-providers";
@@ -29,6 +30,7 @@ export function catalogueReadiness(products: StorefrontProduct[] | null): Readin
 export async function releaseReadiness(): Promise<ReadinessCheck[]> {
   const catalogue = await getPublishedCatalogue({ seed: false }).catch(() => null);
   const stripe = stripeConnection();
+  const policy = checkoutPolicy(process.env);
   const direct = process.env.STRIPE_SECRET_KEY;
   const directMode = direct?.match(/^(?:sk|rk)_(test|live)_/)?.[1];
   const stripeMode = directMode ?? (process.env.PAYMENTS_ENVIRONMENT === "sandbox" ? "sandbox" : "live connector");
@@ -41,6 +43,7 @@ export async function releaseReadiness(): Promise<ReadinessCheck[]> {
   const gateway = process.env.ADMIN_IDENTITY_PROVIDER || "sites";
   return [
     ...catalogueReadiness(catalogue),
+    { name: "New order control", state: policy.enabled ? "manual" : "blocked", detail: policy.enabled ? "New checkout requests are not explicitly paused; Stripe, signing secret and valid catalogue checks still apply. Complete end-to-end verification." : "CHECKOUT_ENABLED explicitly pauses new checkout. Existing payment reconciliation remains available." },
     { name: "Stripe checkout", state: stripe ? (stripeMode === "test" || stripeMode === "sandbox" ? "attention" : "configured") : "blocked", detail: stripe ? "Connection settings detected (" + stripeMode + "). Provider credentials and payment flow have not been tested." : "No supported Stripe connection settings detected." },
     { name: "Stripe webhook", state: webhook ? "configured" : "blocked", detail: webhook ? "Signing secret present. Webhook registration, signature handling and live order reconciliation require testing." : "Signing secret not configured. Verify before taking payments." },
     { name: "Order email", state: email ? "configured" : "attention", detail: email ? "Resend and sender settings present. Delivery and sender verification remain untested." : "Resend API key or order sender missing." },

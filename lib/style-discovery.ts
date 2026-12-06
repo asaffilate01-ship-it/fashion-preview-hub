@@ -28,6 +28,43 @@ export function normalizeStyle(value: string) {
   return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 }
 
+const searchAliases: Record<string,string> = {
+  hoodies: "hoodie", hoodie: "hoodie", jumper: "hoodie", jumpers: "hoodie",
+  pullovers: "pullover", polos: "polo", tees: "tee", tshirt: "tee", tshirts: "tee",
+  joggers: "jogger", trousers: "trouser", pants: "trouser",
+  shorts: "short", skorts: "skort", skirts: "skirt", tracksuits: "tracksuit",
+  zipup: "zip", zipped: "zip", zipper: "zip", tops: "top", jackets: "jacket",
+};
+export function catalogueSearchTerms(value: string): string[] {
+  const normalized = normalizeStyle(value).replace(/[^a-z0-9]+/g, " ")
+    .replace(/\bt\s+shirts?\b/g, "tee").replace(/\bzip\s+up\b/g, "zip")
+    .replace(/\btrack\s+suits?\b/g, "tracksuit").replace(/\bjogging\s+bottoms?\b/g, "jogger").trim();
+  return [...new Set(normalized.split(/\s+/).filter(Boolean).map(word => searchAliases[word] ?? word))];
+}
+export function designSearchFields(design: FeaturedProduct): string[] {
+  const synonyms: Record<string,string> = {
+    "court-polo": "court polo shirt", "casual-polo": "casual polo shirt",
+    "golf-polo": "clubhouse polo shirt", "tennis-polo": "court polo shirt",
+    "performance-tee": "technical t-shirt", "poise-hoodie": "hooded sweatshirt pullover",
+    "club-zip-hoodie": "zip hoodie hooded sweatshirt", "motion-jogger": "jogging bottoms trouser",
+    "club-tracksuit": "track suit matching set", "court-short": "court shorts",
+    "court-skirt": "skort skirt",
+  };
+  return [design.title, design.sku, design.category, design.colour, design.material, design.description,
+    ...design.departments, ...design.sizes, synonyms[design.productId] ?? ""];
+}
+/** Deterministic relevance. Every query term must match; no automatic widening. */
+export function catalogueSearchScore(query: string, title: string, fields: readonly string[]): number {
+  if (!query.trim()) return 0;
+  const terms = catalogueSearchTerms(query);
+  if (!terms.length) return -1;
+  const tokens = catalogueSearchTerms([title,...fields].join(" "));
+  const titleTokens = catalogueSearchTerms(title);
+  const matches = (term: string, words: string[]) => words.some(word => word === term || (term.length >= 4 && word.startsWith(term)));
+  if (!terms.every(term => matches(term,tokens))) return -1;
+  return (titleTokens.join(" ") === terms.join(" ") ? 100 : 0) + terms.filter(term=>matches(term,titleTokens)).length * 10 + terms.length;
+}
+
 // A failed catalogue read differs from an empty or unpublished catalogue.
 // Editorial fallback never manufactures a price or availability.
 export function stylePieces(designs: readonly FeaturedProduct[], catalogue: readonly StorefrontProduct[] | null): StylePiece[] {
@@ -42,13 +79,9 @@ export function stylePieces(designs: readonly FeaturedProduct[], catalogue: read
   });
 }
 export function filterStylePieces(pieces: readonly StylePiece[], filters: StyleFilters): StylePiece[] {
-  const query = normalizeStyle(filters.query ?? "");
-  const terms = query.split(/[^a-z0-9]+/).filter(Boolean);
+  const query = filters.query ?? "";
   const selected = pieces.filter(({ design, price, availability }) => {
-    if (query && !terms.length) return false;
-    const fields = normalizeStyle([design.title, design.sku, design.category, design.colour, design.material,
-      design.description, ...design.departments, ...design.sizes].join(" "));
-    if (!terms.every((term) => fields.includes(term))) return false;
+    if (catalogueSearchScore(query, design.title, designSearchFields(design)) < 0) return false;
     if (filters.department && !design.departments.some((department) => department === filters.department)) return false;
     if (filters.colour && normalizeStyle(design.colour) !== normalizeStyle(filters.colour)) return false;
     if (filters.size && !design.sizes.some((size) => normalizeStyle(size) === normalizeStyle(filters.size!))) return false;
@@ -64,7 +97,7 @@ export function filterStylePieces(pieces: readonly StylePiece[], filters: StyleF
     return selected.sort((a, b) => a.price === null ? (b.price === null ? 0 : 1) :
       b.price === null ? -1 : direction * (a.price - b.price));
   }
-  return selected;
+  return query.trim() ? selected.sort((a,b)=>catalogueSearchScore(query,b.design.title,designSearchFields(b.design))-catalogueSearchScore(query,a.design.title,designSearchFields(a.design))) : selected;
 }
 export function comparisonSlugs(raw: string | string[] | undefined) {
   const values = Array.isArray(raw) ? raw : typeof raw === "string" ? [raw] : [];
