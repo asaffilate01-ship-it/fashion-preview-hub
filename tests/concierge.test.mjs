@@ -6,6 +6,7 @@ import { emptyBrief, briefSchema, parseLocalBrief, readModelBrief, briefJsonSche
 import { featuredProducts } from "../lib/featured-products.ts";
 import { stylePieces, filterStylePieces } from "../lib/style-discovery.ts";
 import { coordinatedLooks } from "../lib/coordinated-looks.ts";
+import { conciergeProviders } from "../lib/concierge-providers.ts";
 
 const compile = (path, dependencies, globals = {}) => {
   const source=readFileSync(new URL("../"+path,import.meta.url),"utf8");
@@ -64,7 +65,7 @@ test("reviewed brief enforces budget, stock, collection and joint matching for l
 test("optional provider uses fixed endpoint, constrained schema and no tools; failures are safe", async () => {
   const env={KALETHON_CONCIERGE_PILOT:"true",KALETHON_CONCIERGE_OPENAI_KEY:"test-only",KALETHON_CONCIERGE_OPENAI_MODEL:"gpt-4o-mini"};
   let calls=0;
-  const provider=compile("lib/concierge-provider.ts",{"@/lib/concierge-brief":{briefJsonSchema,readModelBrief}},{
+  const provider=compile("lib/concierge-provider.ts",{"@/lib/concierge-brief":{briefJsonSchema,readModelBrief},"@/lib/concierge-providers":{conciergeProviders}},{
     process:{env},
     fetch:async(url,options)=>{
       calls++;

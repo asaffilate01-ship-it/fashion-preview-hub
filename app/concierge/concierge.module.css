@@ -48,3 +48,6 @@
 @media(max-width:980px) { .workspace { grid-template-columns:minmax(0,1fr); } }
 @media(max-width:560px) { .hero { flex-direction:column; align-items:flex-start; } .grid { grid-template-columns:minmax(0,1fr); } .buttons>* { flex:1 1 100%; } }
 @media(max-width:380px) { .formGrid { grid-template-columns:minmax(0,1fr); } }
+
+.results { scroll-margin-top: 100px; }
+.results:focus-visible { outline: 2px solid var(--oxblood); outline-offset: 5px; }
