@@ -19,7 +19,7 @@ export default function MobileShoppingDock() {
   if (!pathname || /^\/(admin|pro|legal)(\/|$)/.test(pathname)) return null;
   return <nav className="kalethon-mobile-dock" aria-label="Quick shopping navigation">
     {destinations.map(({ href, label, icon: Icon }) => {
-      const active = href === "/" ? pathname === "/" || /^\/(collections|products|sport)(\/|$)/.test(pathname) : pathname === href || pathname.startsWith(href + "/");
+      const active = href === "/" ? pathname === "/" || /^\/(collections|products|sport)(\/|$)/.test(pathname) : pathname === href || pathname.startsWith(href + "/") || (href === "/search" && ["/stylist", "/looks", "/compare", "/concierge"].includes(pathname));
       return <Link href={href} key={href} aria-current={active ? "page" : undefined}
         aria-label={href === "/bag" && ready ? `Bag with ${count} items` : undefined}>
         <span className="kalethon-dock-icon"><Icon size={21} strokeWidth={1.65} aria-hidden="true" />
