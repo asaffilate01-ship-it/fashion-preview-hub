@@ -34,7 +34,7 @@ export default async function StyleStudio({ searchParams }: { searchParams: Prom
       <header className={styles.intro}>
         <div><p className={styles.eyebrow}>KALËTHON / Personal discovery</p><h1>Style <em>studio.</em></h1>
           <p>A considered edit for the way you move. Choose what matters and explore actual catalogue pieces, without an account.</p></div>
-        <div className={styles.quickLinks}><Link href="/saved">Your saved edit ↗</Link><Link href="/looks">Coordinated looks ↗</Link><Link href="/measurements#fit-finder">Fit & sizing ↗</Link><Link href="/try-on">Virtual room ↗</Link></div>
+        <div className={styles.quickLinks}><Link href="/concierge">Describe your edit ↗</Link><Link href="/saved">Your saved edit ↗</Link><Link href="/looks">Coordinated looks ↗</Link><Link href="/measurements#fit-finder">Fit & sizing ↗</Link><Link href="/try-on">Virtual room ↗</Link></div>
       </header>
       <div className={styles.workspace}>
         <aside className={styles.filterPanel}>

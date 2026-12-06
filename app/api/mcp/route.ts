@@ -6,6 +6,8 @@ import { z } from "zod";
 import { getPublishedCatalogue } from "@/db/commerce";
 import { featuredProducts, productSizeGuide } from "@/lib/featured-products";
 import { rateLimitResponse } from "@/lib/rate-limit";
+import { briefSchema } from "@/lib/concierge-brief";
+import { discoverConcierge } from "@/lib/concierge-discovery";
 import { stylePieces, filterStylePieces, comparisonSlugs, styleOccasions, styleSorts, type StylePiece } from "@/lib/style-discovery";
 
 export const dynamic = "force-dynamic";
@@ -143,6 +145,19 @@ export async function POST(request: Request) {
       const catalogue = await getPublishedCatalogue({ seed: false });
       const looks = coordinatedLooks(stylePieces(featuredProducts, catalogue), filters);
       return { content: [{ type: "text", text: JSON.stringify({ total: looks.length, currency: "GBP", priceScope: "garment prices only; delivery excluded", looks: looks.slice(0, limit).map(({ definition, pieces, total, allInStock }) => ({ id: definition.id, title: definition.title, stylingNote: definition.note, combinedPriceMinorUnits: total, allProductsInStock: allInStock, pieces: pieces.map(describePiece), looksUrl: "https://kalethon.com/looks" })) }) }] };
+    } catch { return unavailable(); }
+  });
+  server.registerTool("discover_style_brief", {
+    description: "Match a reviewed shopping brief to real published KALËTHON garments or curated looks. Empty preferences mean any. Budget is a unit price for pieces and combined garment price for looks. For looks every garment must match the collection and stock, and at least one garment must match colour, size and keywords together. No personal data, order or payment actions.",
+    inputSchema: briefSchema.shape,
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  }, async (input) => {
+    const brief = briefSchema.safeParse(input);
+    if (!brief.success) return { isError: true, content: [{ type: "text", text: "Invalid shopping preferences." }] };
+    try {
+      const catalogue = await getPublishedCatalogue({ seed: false });
+      const result = discoverConcierge(stylePieces(featuredProducts, catalogue), brief.data);
+      return { content: [{ type: "text", text: JSON.stringify({ mode: result.mode, total: result.total, currency: "GBP", priceScope: "garment prices only; delivery excluded", items: result.items.map(describePiece), looks: result.looks.map(({ definition, pieces, total, allInStock }) => ({ title: definition.title, id: definition.id, stylingNote: definition.note, combinedPriceMinorUnits: total, allProductsInStock: allInStock, pieces: pieces.map(describePiece) })), conciergeUrl: "https://kalethon.com/concierge" }) }] };
     } catch { return unavailable(); }
   });
   const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true, maxRequestBodySize: 8192 });
