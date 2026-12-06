@@ -1,0 +1,25 @@
+.page { min-height:100svh; background:var(--paper); color:var(--ink); padding:clamp(20px,5vw,72px); }
+.header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding-bottom:24px; border-bottom:1px solid var(--line); font-size:13px; }
+.header a,.footer a { display:inline-flex; align-items:center; min-height:44px; text-decoration:underline; text-underline-offset:4px; }
+.hero { max-width:780px; padding:36px 0 24px; }
+.kicker { font-size:11px; letter-spacing:.13em; text-transform:uppercase; color:#52564e; }
+.hero h1 { font:400 clamp(44px,7vw,88px)/1 Georgia,serif; letter-spacing:-.045em; margin:14px 0; }
+.hero p:not(.kicker) { font-size:15px; line-height:1.65; }
+.summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); background:var(--bone); border:1px solid var(--line); margin-bottom:20px; }
+.summary div { display:grid; gap:6px; padding:clamp(12px,2.4vw,24px); border-right:1px solid var(--line); }
+.summary div:last-child { border-right:0; }
+.summary strong { font:400 clamp(28px,4vw,48px)/1 Georgia,serif; }
+.summary span { font-size:12px; }
+.notice { border-left:3px solid var(--oxblood); padding:14px 18px; background:var(--bone); font-size:13px; line-height:1.6; margin-bottom:24px; }
+.grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+.check { border:1px solid var(--line); padding:18px; display:grid; align-content:start; gap:12px; min-width:0; }
+.checkHead { display:flex; flex-wrap:wrap; align-items:center; gap:8px; justify-content:space-between; }
+.check h2 { font:400 23px/1.2 Georgia,serif; }
+.check p { font-size:14px; line-height:1.6; overflow-wrap:anywhere; }
+.status { font-size:11px; color:#45483e; background:var(--bone); padding:5px 8px; }
+.status[data-state="blocked"] { background:var(--oxblood); color:#fff; }
+.status[data-state="verified-read"] { color:#28593c; border:1px solid #28593c; background:transparent; }
+.footer { display:flex; flex-wrap:wrap; gap:20px; padding-top:28px; }
+.page a:focus-visible { outline:2px solid var(--oxblood); outline-offset:3px; }
+@media(max-width:1050px) { .grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:620px) { .grid { grid-template-columns:minmax(0,1fr); } .header { align-items:flex-start; } }

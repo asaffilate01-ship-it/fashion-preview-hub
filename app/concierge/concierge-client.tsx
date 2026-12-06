@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { conciergeProviderLabels, type ConciergeProvider } from "@/lib/concierge-providers";
 import Link from "next/link";
 import Image from "next/image";
 import { briefSchema, emptyBrief, briefColours, briefDepartments, briefOccasions, briefSizes, parseLocalBrief, type ConciergeBrief } from "@/lib/concierge-brief";
@@ -27,7 +28,9 @@ function Piece({ piece }: { piece: StylePiece }) {
   </article>;
 }
 
-export default function Concierge({ pieces, live, pilot }: { pieces: StylePiece[]; live: boolean; pilot: boolean }) {
+export default function Concierge({ pieces, live, providers }: { pieces: StylePiece[]; live: boolean; providers: ConciergeProvider[] }) {
+  const [provider,setProvider] = useState<ConciergeProvider | undefined>(providers[0]);
+  const resultsRef = useRef<HTMLElement>(null);
   const [prompt,setPrompt] = useState("");
   const [draft,setDraft] = useState<ConciergeBrief>({...emptyBrief});
   const [budget,setBudget] = useState("");
@@ -41,22 +44,22 @@ export default function Concierge({ pieces, live, pilot }: { pieces: StylePiece[
     setDraft(next); setBudget(next.maxPricePence === null ? "" : String(next.maxPricePence/100)); setApplied(null); setNotices(messages);
   }
   function local(value: string) {
-    setPrompt(value);
+    setPrompt(value); setConsent(false);
     const parsed = parseLocalBrief(value);
     setBrief(parsed.brief,parsed.notices);
   }
   async function interpret() {
-    if (!pilot || !consent || busy || !prompt.trim()) return;
+    if (!provider || !providers.includes(provider) || !consent || busy || !prompt.trim()) return;
     setBusy(true);
     setApplied(null);
     setNotices([]);
     try {
-      const response = await fetch("/api/concierge/interpret",{ method:"POST", headers:{"Content-Type":"application/json"}, cache:"no-store", body:JSON.stringify({prompt,consent:true}) });
+      const response = await fetch("/api/concierge/interpret",{ method:"POST", headers:{"Content-Type":"application/json"}, cache:"no-store", body:JSON.stringify({prompt,provider,consent:true}) });
       if (!response.ok) throw new Error("unavailable");
       const data = await response.json();
       const parsed = briefSchema.safeParse(data.brief);
-      if (!parsed.success) throw new Error("invalid");
-      setBrief(parsed.data,["AI drafted these preferences. Check every field before searching; no other constraints are guaranteed."]);
+      if (!parsed.success || data.provider !== provider) throw new Error("invalid");
+      setBrief(parsed.data,[conciergeProviderLabels[provider] + " drafted these preferences. Check every field before searching; no other constraints are guaranteed."]);
     } catch {
       const fallback = parseLocalBrief(prompt);
       setBrief(fallback.brief,["AI interpretation unavailable; local suggestions are shown.",...fallback.notices]);
@@ -67,6 +70,7 @@ export default function Concierge({ pieces, live, pilot }: { pieces: StylePiece[
     const validated = briefSchema.safeParse({...draft,maxPricePence:amount===undefined?null:amount});
     if (!validated.success) {setNotices(["Review the preferences, including a valid GBP budget up to £10,000."]);setApplied(null);return;}
     setApplied(validated.data);
+    if (window.matchMedia("(max-width: 980px)").matches) resultsRef.current?.focus();
   }
   function reset() {
     setPrompt("");setDraft({...emptyBrief});setBudget("");setApplied(null);setNotices([]);setConsent(false);
@@ -77,11 +81,11 @@ export default function Concierge({ pieces, live, pilot }: { pieces: StylePiece[
       <section className={styles.panel} aria-label="Shopping brief">
         <fieldset disabled={busy} className={styles.fields}>
           <legend>01 / Describe your edit</legend>
-          <label htmlFor="concierge-prompt">Shopping brief</label><textarea id="concierge-prompt" value={prompt} onChange={e=>setPrompt(e.target.value)} maxLength={600} placeholder="A sage hoodie for everyday, size M, under £150" rows={4}/>
+          <label htmlFor="concierge-prompt">Shopping brief</label><textarea id="concierge-prompt" value={prompt} onChange={e=>{setPrompt(e.target.value);setConsent(false);}} maxLength={600} placeholder="A sage hoodie for everyday, size M, under £150" rows={4}/>
           <p className={styles.note}>No account needed. Local interpretation recognises common catalogue terms, not a general-purpose AI chat. Do not include personal details, measurements or order information.</p>
           <button type="button" className={styles.action} onClick={()=>local(prompt)}>Suggest preferences</button>
           <div className={styles.chips} aria-label="Example shopping briefs">{suggestions.map(value=><button key={value} type="button" onClick={()=>local(value)}>{value}</button>)}</div>
-          {pilot && <div className={styles.pilot}><strong>Staff-only AI pilot</strong><label className={styles.check}><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> I agree to send this non-personal shopping brief to OpenAI for interpretation.</label><button type="button" className={styles.secondary} disabled={!consent||!prompt.trim()||busy} onClick={interpret}>{busy?"Interpreting…":"Interpret with AI"}</button></div>}
+          {providers.length > 0 && provider && <div className={styles.pilot}><strong>Staff-only AI pilot</strong><label>Model provider<select value={provider} onChange={e=>{setProvider(e.target.value as ConciergeProvider);setConsent(false);}}>{providers.map(value=><option key={value} value={value}>{conciergeProviderLabels[value]}</option>)}</select></label><label className={styles.check}><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> I agree to send this non-personal shopping brief to {conciergeProviderLabels[provider]} for interpretation.</label><button type="button" className={styles.secondary} disabled={!consent||!prompt.trim()||busy} onClick={interpret}>{busy?"Interpreting…":"Interpret with selected AI"}</button><p className={styles.note}>A provider error returns local suggestions; the brief is never forwarded to another AI provider.</p></div>}
         </fieldset>
         {notices.length>0 && <div className={styles.notice} role="status">{notices.map((notice,i)=><p key={i}>{notice}</p>)}</div>}
         <fieldset disabled={busy} className={styles.fields}>
@@ -100,8 +104,8 @@ export default function Concierge({ pieces, live, pilot }: { pieces: StylePiece[
           <div className={styles.buttons}><button className={styles.action} type="button" onClick={apply}>Show my edit</button><button className={styles.secondary} type="button" onClick={reset}>Start again</button></div>
         </fieldset>
       </section>
-      <section className={styles.results} aria-label="Your catalogue results">
-        <div className={styles.resultHead}><p className={styles.kicker}>03 / Your selection</p><h2>{result? `${result.total} ${result.mode==="looks"?"looks":"pieces"} found`:"Your edit begins here."}</h2><p>{live?"Catalogue checked when this page opened. Confirm price and availability on each product page.":"Live catalogue unavailable. Editorial pieces may be shown without verified prices or stock; budget and tracked-stock filters exclude them."} <Link href="/concierge">Refresh catalogue ↗</Link></p></div>
+      <section ref={resultsRef} tabIndex={-1} className={styles.results} aria-label="Your catalogue results">
+        <div className={styles.resultHead}><p className={styles.kicker}>03 / Your selection</p><h2 aria-live="polite">{result? `${result.total} ${result.mode==="looks"?"looks":"pieces"} found`:"Your edit begins here."}</h2><p>{live?"Catalogue checked when this page opened. Confirm price and availability on each product page.":"Live catalogue unavailable. Editorial pieces may be shown without verified prices or stock; budget and tracked-stock filters exclude them."} <Link href="/concierge">Refresh catalogue ↗</Link></p></div>
         {!result ? <div className={styles.empty}><p>Choose a suggested brief or set the preferences yourself. Review the choices and show your edit.</p><Link href="/stylist">Browse all pieces ↗</Link></div> : result.total===0 ? <div className={styles.empty}><h3>No matching selection.</h3><p>Adjust the reviewed preferences. Unavailable prices are never treated as meeting a budget.</p><Link href="/looks">Explore curated looks ↗</Link></div> : <>
           {result.total > (result.mode==="looks"?result.looks.length:result.items.length) && <p className={styles.note}>Showing the first matching selections. Refine your preferences or use Advanced filters to see more.</p>}
           {result.mode==="pieces"?<div className={styles.grid}>{result.items.map(piece=><Piece key={piece.design.slug} piece={piece}/>)}</div>:<div className={styles.looks}>{result.looks.map(look=><section key={look.definition.id} className={styles.look}><h3>{look.definition.title}</h3><p>{look.definition.note}</p><strong>{look.total===null?"Combined price not verified":formatGBP(look.total)+" combined garment price"}</strong><Link className={styles.secondary} href={`/compare?${new URLSearchParams(look.pieces.map(({design})=>["piece",design.slug])).toString()}`}>Compare garments ↗</Link><div className={styles.grid}>{look.pieces.map(piece=><Piece key={piece.design.slug} piece={piece}/>)}</div></section>)}</div>}
