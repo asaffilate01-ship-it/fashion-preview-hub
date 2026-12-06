@@ -48,3 +48,68 @@ export function lookupSizeGuide(input: string) {
   return { size, garmentGroup: group.name, bodyMeasurements: sizeMeasurement(size),
     guidePath: `/measurements#${group.anchor}` };
 }
+
+
+export const fitGroups = ["unisex-tops", "womens-bottoms", "mens-trousers"] as const;
+export type FitGroup = typeof fitGroups[number];
+export type FitUnit = "cm" | "in";
+export type FitResult = {
+  status: "match" | "review" | "outside" | "invalid" | "not_in_design";
+  sizes: string[];
+  message: string;
+};
+type Range = { size: string; min: number; max: number };
+
+export function fitGroupForSizes(sizes: readonly string[]): FitGroup | undefined {
+  if (!sizes.length) return undefined;
+  return fitGroups.find((group) => sizes.every((size) =>
+    sizeGuideGroups.find((entry) => entry.anchor === group)?.sizes.some((label) => label === size)));
+}
+function chartRange(size: string, text: string): Range {
+  const [min, max = min] = text.split("–").map(Number);
+  return { size, min, max };
+}
+function readMeasurement(value: number, unit: FitUnit) {
+  if (!Number.isFinite(value) || value <= 0 || (unit !== "cm" && unit !== "in")) return NaN;
+  const cm = Math.round(value * (unit === "in" ? 2.54 : 1) * 10) / 10;
+  return cm >= 30 && cm <= 250 ? cm : NaN;
+}
+function matchRange(value: number, ranges: Range[]) {
+  const exact = ranges.filter((row) => value >= row.min && value <= row.max).map((row) => row.size);
+  if (exact.length) return { exact: true, sizes: exact };
+  if (value < ranges[0].min || value > ranges[ranges.length - 1].max) return { exact: false, sizes: [] as string[] };
+  const lower = ranges.filter((row) => row.max < value).at(-1);
+  const upper = ranges.find((row) => row.min > value);
+  return { exact: false, sizes: [lower?.size, upper?.size].filter((size): size is string => Boolean(size)) };
+}
+
+/** Match body measurements to the published chart; never infer fit from a photograph or stock. */
+export function recommendChartSize(input: {
+  group: FitGroup; unit: FitUnit; primary: number; hip?: number; allowedSizes?: readonly string[];
+}): FitResult {
+  const { group, unit, allowedSizes } = input;
+  const primary = readMeasurement(input.primary, unit);
+  const hip = readMeasurement(input.hip ?? NaN, unit);
+  const response = (status: FitResult["status"], sizes: string[], message: string): FitResult => ({ status, sizes, message });
+  if (!fitGroups.includes(group) || !Number.isFinite(primary) ||
+    (group === "womens-bottoms" && !Number.isFinite(hip))) {
+    return response("invalid", [], "Enter valid body measurements in the selected unit.");
+  }
+  const ranges = group === "unisex-tops" ? unisexTopSizes.map(([size, range]) => chartRange(size, range)) :
+    group === "womens-bottoms" ? womenBottomSizes.map(([size, range]) => chartRange("UK " + size, range)) :
+      menBottomSizes.map(([size, waist]) => chartRange(size + "R", waist));
+  const first = matchRange(primary, ranges);
+  const second = group === "womens-bottoms" ? matchRange(hip, womenBottomSizes.map(([size, , range]) => chartRange("UK " + size, range))) : first;
+  if (!first.sizes.length || !second.sizes.length) return response("outside", [], "One or more measurements fall outside this chart. Contact the team for sizing guidance.");
+  const shared = first.sizes.filter((size) => second.sizes.includes(size));
+  const match = first.exact && second.exact && shared.length === 1;
+  const candidates = shared.length ? shared : [...new Set([...first.sizes, ...second.sizes])];
+  const selected = allowedSizes ? candidates.filter((size) => allowedSizes.includes(size)) : candidates;
+  if (!selected.length) return response("not_in_design", [], "The chart candidates are not listed for this design. Ask the team about alternatives.");
+  if (match) return response("match", selected, group === "mens-trousers" ?
+    "Your waist matches this chart point. The R code is a 32-inch inside leg; check length separately." :
+    "Your measurement matches this chart range. Fabric, cut and individual fit preferences may affect fit.");
+  return response("review", selected, group === "womens-bottoms" && !shared.length ?
+    "Waist and hip point to different chart sizes. Compare the ranges and ask the team before choosing." :
+    "Your measurement falls between chart values. Review the adjacent sizes rather than assuming a fit.");
+}

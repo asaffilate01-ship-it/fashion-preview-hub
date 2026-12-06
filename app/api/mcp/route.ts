@@ -1,4 +1,5 @@
-import { lookupSizeGuide } from "@/lib/size-charts";
+import { lookupSizeGuide, fitGroups, fitGroupForSizes, recommendChartSize, sizeMeasurement } from "@/lib/size-charts";
+import { coordinatedLooks, lookOccasions } from "@/lib/coordinated-looks";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
@@ -108,6 +109,40 @@ export async function POST(request: Request) {
       const items = distinct.flatMap((slug) => { const item = bySlug.get(slug); return item ? [describePiece(item)] : []; });
       if (items.length !== distinct.length) return { isError: true, content: [{ type: "text", text: "One or more selected designs are not published. Search for current pieces first." }] };
       return { content: [{ type: "text", text: JSON.stringify({ items }) }] };
+    } catch { return unavailable(); }
+  });
+  server.registerTool("recommend_chart_size", {
+    description: "Match body measurements to the published size chart. Only send measurements with the user's explicit permission; otherwise link to the browser-local fit finder. Not a fit guarantee, stock check or set sizing. For bottoms use the appropriate chart.",
+    inputSchema: {
+      consent: z.literal(true).describe("User explicitly permitted sending these measurements to KALËTHON."),
+      group: z.enum(fitGroups),
+      unit: z.enum(["cm", "in"]),
+      primary: z.number().positive().max(250).describe("Chest/bust for tops, natural waist for bottoms."),
+      hip: z.number().positive().max(250).optional().describe("Required for the women's bottoms chart."),
+      productSlug: z.string().regex(/^[a-z0-9-]{1,80}$/).optional(),
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  }, async ({ group, unit, primary, hip, productSlug }) => {
+    const design = productSlug ? featuredProducts.find((item) => item.slug === productSlug) : undefined;
+    if (productSlug && (!design || fitGroupForSizes(design.sizes) !== group)) return { isError: true, content: [{ type: "text", text: "Product or size chart does not match. Use the product's size guide." }] };
+    const result = recommendChartSize({ group, unit, primary, hip, allowedSizes: design?.sizes });
+    return { content: [{ type: "text", text: JSON.stringify({ ...result, chartRanges: result.sizes.map((size) => ({ size, bodyMeasurements: sizeMeasurement(size) })), guideUrl: `https://kalethon.com/measurements#${group}`, disclaimer: "Chart guidance only; fit and size-level availability are not confirmed. For a set, chest guidance applies only to the top." }) }] };
+  });
+  server.registerTool("find_coordinated_looks", {
+    description: "Find editorial garment pairings with live catalogue prices and product-level stock, optionally by anchor product slug, occasion and total garment budget. No purchase, bundle discount or exact fit claim.",
+    inputSchema: {
+      occasion: z.enum(lookOccasions).optional(),
+      anchor: z.string().regex(/^[a-z0-9-]{1,80}$/).optional(),
+      maxTotalPence: z.number().int().nonnegative().max(1000000).optional(),
+      inStockOnly: z.boolean().optional(),
+      limit: z.number().int().min(1).max(12).default(6),
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  }, async ({ limit, ...filters }) => {
+    try {
+      const catalogue = await getPublishedCatalogue({ seed: false });
+      const looks = coordinatedLooks(stylePieces(featuredProducts, catalogue), filters);
+      return { content: [{ type: "text", text: JSON.stringify({ total: looks.length, currency: "GBP", priceScope: "garment prices only; delivery excluded", looks: looks.slice(0, limit).map(({ definition, pieces, total, allInStock }) => ({ id: definition.id, title: definition.title, stylingNote: definition.note, combinedPriceMinorUnits: total, allProductsInStock: allInStock, pieces: pieces.map(describePiece), looksUrl: "https://kalethon.com/looks" })) }) }] };
     } catch { return unavailable(); }
   });
   const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true, maxRequestBodySize: 8192 });

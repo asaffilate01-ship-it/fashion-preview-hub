@@ -1,0 +1,17 @@
+.finder { color: var(--ink); background: var(--bone); border: 1px solid var(--line); padding: clamp(18px, 3vw, 30px); display: grid; gap: 16px; min-width: 0; scroll-margin-top: 90px; }
+.eyebrow { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: #52564e; }
+.finder h2 { font: 400 clamp(24px,3vw,38px)/1.15 Georgia,serif; letter-spacing: -.025em; margin: 8px 0; }
+.finder p, .finder li { font-size: 13px; line-height: 1.55; }
+.finder .note { color: #50544c; font-size: 12px; }
+.fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.fields label { display: grid; gap: 5px; font-size: 13px; font-weight: 600; min-width: 0; }
+.fields input,.fields select { min-width: 0; width: 100%; min-height: 46px; padding: 8px; border: 1px solid #a6a59b; background: var(--paper); color: var(--ink); font-size: 16px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.finder button { min-height: 44px; padding: 10px 14px; background: var(--ink); color: white; border: 1px solid var(--ink); cursor: pointer; font-size: 13px; }
+.finder button.secondary { color: var(--ink); background: var(--paper); }
+.finder a { display: inline-flex; min-height: 44px; align-items: center; text-decoration: underline; text-underline-offset: 3px; font-size: 13px; }
+.finder :is(a,button,input,select):focus-visible { outline: 2px solid var(--oxblood); outline-offset: 3px; }
+.result:not(:empty) { padding: 14px; background: var(--paper); border-left: 3px solid var(--oxblood); display: grid; gap: 10px; }
+.result h3 { font: 400 22px/1.2 Georgia,serif; }
+.result ul { list-style: none; padding: 0; display: grid; gap: 6px; }
+@media(max-width: 560px) { .fields { grid-template-columns: minmax(0,1fr); } .actions > button { flex: 1 1 100%; } }

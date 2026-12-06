@@ -34,7 +34,7 @@ test("MCP clients can negotiate, discover the catalogue and see a real data outa
   const init = await call("initialize", { protocolVersion: "2025-06-18", clientInfo: { name: "test", version: "1" }, capabilities: {} });
   assert.equal(init.result.serverInfo.name, "kalethon-catalogue");
   const list = await call("tools/list", {});
-  assert.deepEqual(list.result.tools.map((tool) => tool.name), ["search_catalogue", "lookup_size_guide", "find_style_pieces", "compare_style_pieces"]);
+  assert.deepEqual(list.result.tools.map((tool) => tool.name), ["search_catalogue", "lookup_size_guide", "find_style_pieces", "compare_style_pieces", "recommend_chart_size", "find_coordinated_looks"]);
   const fit = await call("tools/call", { name: "lookup_size_guide", arguments: { size: "uk10" } });
   const guide = JSON.parse(fit.result.content[0].text);
   assert.equal(guide.bodyMeasurements, "Waist 68–71 cm · Hips 92–95 cm");
@@ -49,4 +49,11 @@ test("MCP clients can negotiate, discover the catalogue and see a real data outa
   assert.match(stylist.result.content[0].text, /unavailable/);
   const duplicate = await call("tools/call", { name: "compare_style_pieces", arguments: { slugs: ["court-polo-bone", "court-polo-bone"] } });
   assert.equal(duplicate.result.isError, true);
+  const chart = await call("tools/call", { name: "recommend_chart_size", arguments: { consent: true, group: "unisex-tops", unit: "cm", primary: 98, productSlug: "court-polo-bone" } });
+  assert.deepEqual(JSON.parse(chart.result.content[0].text).sizes, ["M"]);
+  const noConsent = await call("tools/call", { name: "recommend_chart_size", arguments: { group: "unisex-tops", unit: "cm", primary: 98 } });
+  assert.ok(noConsent.error || noConsent.result?.isError);
+  const looks = await call("tools/call", { name: "find_coordinated_looks", arguments: { occasion: "court" } });
+  assert.equal(looks.result.isError, true);
+  assert.match(looks.result.content[0].text, /unavailable/);
 });

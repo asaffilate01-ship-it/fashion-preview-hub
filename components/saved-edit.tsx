@@ -59,7 +59,7 @@ export default function SavedEdit() {
     <div className="kalethon-edit-heading">
       <p className="eyebrow">Your private collection</p>
       <h1>Your <em>edit.</em></h1>
-      <p>Keep the pieces you love together. Prices, ordering and stock are confirmed on each product page.</p>
+      <p>Keep the pieces you love together. Prices, ordering and stock are confirmed on each product page.</p><p><Link href="/looks" style={{ textDecoration: "underline", textUnderlineOffset: 4 }}>Discover coordinated looks ↗</Link></p>
       <p className="kalethon-edit-note">Saved on this browser when storage is available, not synced to an account. Clear your edit on a shared device.</p>
       {slugs.length > 0 && <button type="button" className="kalethon-save-piece" onClick={() => writeSaved([])}>Clear saved pieces</button>}
     </div>

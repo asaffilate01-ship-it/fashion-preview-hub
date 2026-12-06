@@ -58,3 +58,21 @@
   .compareForm > button,.compareBar > button { width: 100%; }
 }
 @media (max-width: 360px) { .filters { grid-template-columns: minmax(0,1fr); } }
+
+.lookFilters { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1.25fr) auto auto; align-items: end; gap: 14px; padding: 20px; margin-bottom: 20px; background: var(--bone); }
+.lookFilters label:not(.check) { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
+.lookFilters input:not([type="checkbox"]),.lookFilters select { min-width: 0; width: 100%; min-height: 46px; padding: 9px; border: 1px solid #a6a59b; font-size: 16px; background: var(--paper); color: var(--ink); }
+.lookList { display: grid; gap: clamp(30px,6vw,80px); margin-top: 22px; }
+.look { display: grid; grid-template-columns: minmax(190px,.8fr) minmax(0,2fr); align-items: start; gap: clamp(20px,4vw,58px); padding-top: 24px; border-top: 1px solid var(--line); }
+.lookIntro { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.lookIntro h2 { font: 400 clamp(30px,4.5vw,62px)/1.05 Georgia,serif; letter-spacing: -.04em; }
+.lookIntro p:not(.eyebrow) { font-size: 14px; line-height: 1.6; }
+.lookPieces { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: clamp(16px,2vw,32px); }
+@media(max-width: 980px) {
+  .lookFilters { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .look { grid-template-columns: minmax(0,1fr); }
+}
+@media(max-width: 560px) {
+  .lookFilters,.lookPieces { grid-template-columns: minmax(0,1fr); }
+  .lookFilters { padding: 16px; }
+}
