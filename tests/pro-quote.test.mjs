@@ -67,3 +67,17 @@ test("admin inbox filters structured quote requests and collection links prefill
   assert.ok(handler.includes("formatProQuoteForInbox"));
   assert.ok(handler.includes("createCommerceQuestion"));
 });
+
+
+test("equipment enquiry prefills the selected cricket product and rejects an invalid cross-department product", async () => {
+  const app = await worker();
+  const page = await app.fetch(new Request("http://localhost/pro/quote?department=equipment&category=Cricket&product=Cricket%20bats", {headers:{accept:"text/html"}}),assets,ctx());
+  assert.equal(page.status,200);
+  const html = await page.text();
+  assert.match(html,/Sports Goods/);
+  assert.match(html,/Cricket bats/);
+  const input = { department:"equipment", category:"Cricket", product:"Leather weekender", quantity:12, branding:"Not decided", timeline:"Exploring options", customerName:"Test Client", customerEmail:"test@example.com", organisation:"Example Club", phone:"", country:"United Kingdom", notes:"Sample request", privacyAcknowledged:true };
+  const response=await app.fetch(new Request("http://localhost/api/pro/quote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(input)}),assets,ctx());
+  assert.equal(response.status,400);
+  assert.match((await response.json()).message,/valid product range/i);
+});

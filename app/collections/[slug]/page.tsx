@@ -41,7 +41,7 @@ export default async function DepartmentPage({ params }: { params: Promise<{ slu
     <main className={styles.page}>
       <SiteNavigation />
       <nav className={styles.breadcrumb} aria-label="Breadcrumb">
-        <Link href="/">KALËTHON</Link><span aria-hidden="true">/</span><span>{department.title}</span>
+        <Link href="/">KALËTHON</Link><span aria-hidden="true">/</span><span aria-current="page">{department.title}</span>
       </nav>
       <section className={styles.hero} aria-labelledby="department-title">
         <div className={styles.heroMedia}>
@@ -146,7 +146,7 @@ export default async function DepartmentPage({ params }: { params: Promise<{ slu
         <p className={styles.sectionKicker}>The KALËTHON standard</p>
         <h2>{upcoming ? "Interested in the collection?" : "Explore the entire world of KALËTHON."}</h2>
         <p>{upcoming
-          ? "For bespoke products, clubs and professional enquiries, send a structured quotation request. Unapproved equipment and proposed leather products are not offered for checkout."
+          ? "For bespoke products, clubs and professional enquiries, send a structured quotation request. Unapproved equipment and proposed leather products are not offered for checkout. Equipment specifications, samples, applicable testing and lead times must be confirmed before any order."
           : "Explore refined essentials, performance collections and selected new developments, all under one brand."}</p>
         <Link href={upcoming ? { pathname: "/pro/quote", query: { department: slug } } : "/#pieces"}>
           {upcoming ? "Discuss your requirements" : "View the current shop"} <span aria-hidden="true">↗</span>

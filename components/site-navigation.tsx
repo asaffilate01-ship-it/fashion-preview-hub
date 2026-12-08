@@ -11,6 +11,7 @@ const primaryLinks = [
   { href: "/collections/men", label: "Men" },
   { href: "/collections/women", label: "Women" },
   { href: "/collections/sport", label: "Sport" },
+  { href: "/collections/equipment", label: "Sports goods" },
   { href: "/collections/leather", label: "Leather" },
   { href: "/collections/fight", label: "Fight" },
   { href: "/collections/team-pro", label: "Team & Pro" },
@@ -26,7 +27,7 @@ function Mark() {
 
 export default function SiteNavigation({ home = false }: { home?: boolean }) {
   const pathname = usePathname();
-  const active = (href: string) => Boolean(pathname && !href.startsWith("/#") && href !== "/" && (pathname === href || pathname.startsWith(href + "/") || (href === "/stylist" && ["/looks", "/compare", "/concierge"].includes(pathname))));
+  const active = (href: string) => Boolean(pathname && (href === "/collections/sport" && pathname.startsWith("/sport/") || !href.startsWith("/#") && href !== "/" && (pathname === href || pathname.startsWith(href + "/") || (href === "/stylist" && ["/looks", "/compare", "/concierge"].includes(pathname)))));
 
   return <><header className={`${home ? "site-header" : "journal-header"} unified-site-header`}>
     <Link className={home ? "brand" : "journal-brand unified-brand"} href="/" aria-label="KALËTHON home"><Mark/><span>KALËTHON</span></Link>

@@ -128,9 +128,9 @@ export default function Home() {
           <p style={{ textTransform: "uppercase", letterSpacing: ".18em", fontSize: 11, marginBottom: 14 }}>The world of KALËTHON</p>
           <nav aria-label="Luxury and specialist collections" style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
             {[
-              ["Men", "men"], ["Women", "women"], ["Sport", "sport"], ["Leather goods", "leather"],
+              ["Men", "men"], ["Women", "women"], ["Sportswear", "sport"], ["Sports goods", "equipment"], ["Leather goods", "leather"],
               ["Fight", "fight"], ["Team & Pro", "team-pro"]
-            ].map(([label, slug]) => <Link key={slug} href={`/collections/${slug}`} style={{ border: "1px solid #b8b5ac", padding: "10px 15px", textDecoration: "none", fontSize: 13, color: "#242722" }}>{label} ↗</Link>)}
+            ].map(([label, slug]) => <Link key={slug} href={`/collections/${slug}`} style={{ border: "1px solid #b8b5ac", padding: "12px 15px", minHeight: 44, display: "inline-flex", alignItems: "center", textDecoration: "none", fontSize: 13, color: "#242722" }}>{label} ↗</Link>)}
           </nav>
         </div>
       </section>
