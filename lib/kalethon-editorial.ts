@@ -46,6 +46,17 @@ export const departmentEditorial: Record<string, DepartmentEditorial> = {
       photo("/campaign/hero-casual-motion-v2.jpg", "KALËTHON movement and training campaign"),
     ],
   },
+  equipment: {
+    lead: "The essentials of play, considered.",
+    visual: concept("/editorial/equipment-overview.svg", "Illustrated concepts of cricket, football and racket-sport equipment"),
+    caption: "Sporting goods concepts in development; specifications are not approved for sale.",
+    categories: [
+      concept("/editorial/equipment-cricket.svg", "Illustrated cricket bat and ball concept"),
+      concept("/editorial/equipment-football.svg", "Illustrated football concept"),
+      concept("/editorial/equipment-racket.svg", "Illustrated racket concept"),
+      concept("/editorial/equipment-training.svg", "Illustrated training mat and skipping rope concept"),
+    ],
+  },
   leather: {
     lead: "Designed to travel beautifully.",
     visual: concept("/editorial/leather-bags.svg", "Original illustration of a luxury leather weekender bag"),
