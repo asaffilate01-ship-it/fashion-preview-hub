@@ -20,7 +20,7 @@
 5. Set `RESEND_API_KEY`; verify `kalethon.com` in Resend so `orders@kalethon.com` can send to customers and `hello@kalethon.com`.
 6. Set `FASHN_API_KEY` and complete one real mobile and desktop try-on.
 7. Set `ADMIN_EMAILS=hello@kalethon.com` and verify the production identity headers/sign-in flow before entering stock.
-8. Enter final products, SKUs, prices, size-level stock, reorder points and cost prices in `/admin`.
+8. Approve physical samples, graded size charts or equipment drawings, BOMs and lab evidence using the draft manufacturing library (`/admin/specifications`). Enter only approved products, SKUs, prices, stock, reorder points and cost prices in `/admin`. Convert pooled garment stock only using the explicit maintenance procedure in `docs/VERIFIED-SIZE-STOCK.md`; verify all reservations and physical counts first.
 9. Configure real shipping prices/times, production lead times, tax treatment and the final returns address.
 10. Run a live £1 Stripe order through payment, webhook, order email, inventory reduction, admin fulfilment, refund and customer receipt.
 11. Make the storefront public and attach `kalethon.com` to the same deployment that contains this source.
@@ -42,7 +42,7 @@ Configure comma-separated, exact email addresses on the server. Staff assigned m
 | MERCHANDISING_EMAILS | Products, product costs, pricing and stock |
 | FULFILMENT_EMAILS | Orders and fulfilment status |
 | CUSTOMER_SERVICE_EMAILS | Customer and trade enquiry inbox |
-| PRODUCTION_EMAILS | Production planning |
+| PRODUCTION_EMAILS | Production planning and manufacturing specification library |
 | TRADE_EMAILS | Enquiry inbox, proofs, trade pricing and handover worksheets |
 
 ### Catalogue access for AI clients

@@ -1,0 +1,18 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { requireAdminPage } from "@/lib/admin-auth";
+import { manufacturingSpecs,specPreamble } from "@/lib/manufacturing-specs";
+import SpecificationLibrary from "./specification-library";
+import styles from "../readiness/readiness.module.css";
+export const dynamic="force-dynamic";
+export const metadata={title:"Manufacturing specifications",robots:{index:false,follow:false}};
+export default async function SpecificationsPage(){
+ const user=await requireAdminPage("/admin/specifications");
+ if(!user.sections.some(s=>s==="products"||s==="production"||s==="overview"))redirect("/admin");
+ return <main className={styles.page}>
+  <header className={styles.header}><Link href="/admin">← Operations dashboard</Link><span>KALËTHON / Technical standards</span></header>
+  <div className={styles.hero}><p className={styles.kicker}>Product development / {manufacturingSpecs.length} draft specifications</p><h1>Manufacturing <em>standards.</em></h1><p>{specPreamble}</p></div>
+  <p className={styles.notice}>Reference library only. Download a factory brief, attach signed drawings and test evidence, and review with the supplier. This page cannot approve samples, create stock, certify products or publish listings.</p>
+  <SpecificationLibrary/>
+ </main>;
+}
