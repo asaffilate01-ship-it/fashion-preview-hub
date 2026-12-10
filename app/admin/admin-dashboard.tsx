@@ -104,7 +104,7 @@ export default function AdminDashboard({ user, signOutPath }: { user: AdminIdent
     </aside>
 
     <section className="admin-workspace">
-      <header className="admin-topbar"><div><p>KALËTHON operations</p><h1>{navigation[tab].title}</h1></div><div>{user.sections.includes("overview") && <Link href="/admin/readiness" prefetch={false}>Release readiness ↗</Link>}<Link href="/" target="_blank">View store ↗</Link><button type="button" onClick={() => void load()} disabled={busy}><RefreshCw />Refresh</button></div></header>
+      <header className="admin-topbar"><div><p>KALËTHON operations</p><h1>{navigation[tab].title}</h1></div><div>{user.sections.includes("overview") && <Link href="/admin/readiness" prefetch={false}>Release readiness ↗</Link>}{user.sections.includes("inventory")&&user.sections.includes("products")&&<Link href="/admin/size-activation">Activate verified size stock ↗</Link>}<Link href="/" target="_blank">View store ↗</Link><button type="button" onClick={() => void load()} disabled={busy}><RefreshCw />Refresh</button></div></header>
       {message && <p className="admin-message" role="status">{message}</p>}
       {busy && !data ? <div className="admin-loading">Loading product, order and stock data…</div> : null}
       {data ? <Tabs value={tab} onValueChange={(value) => { const section = user.sections.find((key) => key === value); if (section) setTab(section); }} className="admin-tabs">

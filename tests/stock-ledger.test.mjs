@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
+import { featuredProducts } from "../lib/featured-products.ts";
 
 // Execute the production statements against SQLite with D1-style atomic batches.
 function commerceFixture() {
@@ -40,7 +41,7 @@ function commerceFixture() {
     return exports;
   }
   const bootstrap = load("bootstrap", {});
-  const commerce = load("commerce", { "./bootstrap": bootstrap, "cloudflare:workers": { env: { DB: database } } });
+  const commerce = load("commerce", { "./bootstrap": bootstrap, "@/lib/featured-products": {featuredProducts}, "cloudflare:workers": { env: { DB: database } } });
   return { sql, commerce };
 }
 
@@ -198,6 +199,52 @@ test("paid orders receive one sequential reference per session and preserve lega
     assert.equal(await pay("d", "cs_a_abcdef"), "KAL-261201-ABCDEF");
     assert.equal(await commerce.paidOrderReference("missing"), null);
   } finally {
+    sql.close();
+  }
+});
+
+test("verified size conversion preserves stock, blocks stale plans and isolates reserves and late payments",async()=>{
+  const {sql,commerce}=commerceFixture();
+  const oldPause=process.env.CHECKOUT_ENABLED,oldFlag=process.env.KALETHON_SIZE_CONVERSION_ENABLED;
+  try{
+    await commerce.seedCommerceCatalogue();
+    const sku="KAL-POLO-BONE",id="inv-court-polo-bone";
+    const counts={XS:0,S:1,M:2,L:3,XL:0,"2XL":0,"3XL":0};
+    const plan={sku,expected:6,counts,confirmed:true};
+    await commerce.adjustCommerceInventory(id,6);
+    process.env.CHECKOUT_ENABLED="true";process.env.KALETHON_SIZE_CONVERSION_ENABLED="true";
+    await assert.rejects(commerce.convertCommerceSizeStock(plan,"staff"),/disabled/);
+    process.env.CHECKOUT_ENABLED="false";
+    await commerce.reserveCheckoutStock("held",1,[{sku,quantity:1,price:8500}]);
+    await assert.rejects(commerce.convertCommerceSizeStock(plan,"staff"),/blocked/);
+    await commerce.releaseCheckoutStock("held");
+    await assert.rejects(commerce.convertCommerceSizeStock({...plan,expected:5},"staff"),/totals/);
+    await commerce.convertCommerceSizeStock(plan,"staff");
+    await assert.rejects(commerce.convertCommerceSizeStock(plan,"staff"),/blocked/);
+    await assert.rejects(commerce.adjustCommerceInventory(id,1),/available quantity/);
+    assert.equal(sql.prepare("SELECT SUM(stock_on_hand) n FROM commerce_inventory WHERE product_id='court-polo-bone'").get().n,6);
+    const m=await commerce.getCommerceProductForCheckout(sku,"M"),l=await commerce.getCommerceProductForCheckout(sku,"L");
+    assert.equal(m.available,2);assert.equal(l.available,3);
+    assert.equal((await commerce.getPublishedCatalogue({seed:false})).find(p=>p.sku===sku).sizeAvailability.M,2);
+    const line=(p,quantity)=>({sku,inventorySku:p.inventorySku,price:8500,quantity});
+    await assert.rejects(commerce.reserveCheckoutStock("legacy",1,[{sku,quantity:1,price:8500}]),/checkout_stock_available/);
+    await assert.rejects(commerce.reserveCheckoutStock("bad",1,[line(m,1),line(l,4)]),/checkout_stock_available/);
+    await commerce.reserveCheckoutStock("cancel",1,[line(l,1)]);
+    await commerce.releaseCheckoutStock("cancel");
+    assert.equal((await commerce.getCommerceProductForCheckout(sku,"L")).available,3);
+    await commerce.reserveCheckoutStock("paid",1,[line(m,2),line(l,1)]);
+    await assert.rejects(commerce.reserveCheckoutStock("other",1,[line(m,1)]),/checkout_stock_available/);
+    const session={id:"paid",line_items:{data:[{quantity:2,price:{product:{metadata:{sku,inventory_sku:m.inventorySku}}}},{quantity:1,price:{product:{metadata:{sku,inventory_sku:l.inventorySku}}}}]}};
+    await commerce.recordPaidStripeOrder("variant-event","completed",session);
+    await commerce.recordPaidStripeOrder("duplicate-event","completed",session);
+    assert.equal((await commerce.getCommerceProductForCheckout(sku,"M")).available,0);
+    assert.equal((await commerce.getCommerceProductForCheckout(sku,"L")).available,2);
+    await commerce.recordPaidStripeOrder("late-event","completed",{id:"late",line_items:{data:[{quantity:1,price:{product:{metadata:{sku,inventory_sku:m.inventorySku}}}}]}});
+    assert.equal((await commerce.getCommerceProductForCheckout(sku,"L")).available,2);
+    assert.equal(sql.prepare("SELECT COUNT(*) n FROM commerce_order_changes WHERE field='inventory'").get().n,1);
+  }finally{
+    if(oldPause===undefined)delete process.env.CHECKOUT_ENABLED;else process.env.CHECKOUT_ENABLED=oldPause;
+    if(oldFlag===undefined)delete process.env.KALETHON_SIZE_CONVERSION_ENABLED;else process.env.KALETHON_SIZE_CONVERSION_ENABLED=oldFlag;
     sql.close();
   }
 });
