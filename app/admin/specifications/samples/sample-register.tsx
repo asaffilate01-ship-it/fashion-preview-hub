@@ -22,7 +22,7 @@ export default function SampleRegister({canProduce,canReview,actor}:{canProduce:
   try{const r=await fetch(api,{cache:"no-store",signal});const d=await r.json();if(!r.ok)throw Error(d.message||"Register unavailable");if(!signal?.aborted){setSamples(d.samples);setError("");}}
   catch(e){if(!signal?.aborted)setError(e instanceof Error?e.message:"Register unavailable");}finally{if(!signal?.aborted)setLoading(false);}
  },[]);
- useEffect(()=>{const c=new AbortController();void load(c.signal);return()=>c.abort();},[load]);
+ useEffect(()=>{const c=new AbortController();const timer=window.setTimeout(()=>{void load(c.signal);},0);return()=>{window.clearTimeout(timer);c.abort();};},[load]);
  const select=async(s:SampleRevision)=>{
   setSelected(s);setCreating(false);setForm(s.details);setNote("");setMessage("");setHistory([]);
   setBusy(true);try{const r=await fetch(api+"?id="+encodeURIComponent(s.id),{cache:"no-store"});const d=await r.json();if(!r.ok)throw Error(d.message);const latest=d.history[0] as SampleRevision|undefined;if(latest){setSelected(latest);setForm(latest.details);}setHistory(d.history);}catch(e){setError(e instanceof Error?e.message:"History unavailable");}finally{setBusy(false);}
