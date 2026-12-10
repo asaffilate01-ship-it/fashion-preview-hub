@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useRef, useState } from "react";
+import { kalethonDepartments } from "@/lib/kalethon-departments";
 import { Menu, Search, ChevronRight, Heart } from "lucide-react";
 import MobileShoppingDock from "@/components/mobile-shopping-dock";
 import BagLink from "@/components/bag-link";
@@ -27,12 +29,20 @@ function Mark() {
 
 export default function SiteNavigation({ home = false }: { home?: boolean }) {
   const pathname = usePathname();
+  const [openPath,setOpenPath]=useState<string|null>(null);
+  const browse=Boolean(pathname && openPath===pathname);
+  const browseButton=useRef<HTMLButtonElement>(null);
   const active = (href: string) => Boolean(pathname && (href === "/collections/sport" && pathname.startsWith("/sport/") || !href.startsWith("/#") && href !== "/" && (pathname === href || pathname.startsWith(href + "/") || (href === "/stylist" && ["/looks", "/compare", "/concierge"].includes(pathname)))));
 
   return <><header className={`${home ? "site-header" : "journal-header"} unified-site-header`}>
     <Link className={home ? "brand" : "journal-brand unified-brand"} href="/" aria-label="KALËTHON home"><Mark/><span>KALËTHON</span></Link>
     <nav className={home ? "primary-nav unified-desktop-nav" : "unified-desktop-nav"} aria-label="Primary navigation">
-      {primaryLinks.map((link) => <Link className={active(link.href) ? "is-active" : ""} href={link.href} key={link.href} aria-current={pathname === link.href ? "page" : undefined}>{link.label}</Link>)}
+      {primaryLinks.filter(link=>!["/collections/equipment","/try-on","/stylist"].includes(link.href)).map((link) => <Link className={active(link.href) ? "is-active" : ""} href={link.href} key={link.href} aria-current={pathname === link.href ? "page" : undefined}>{link.label}</Link>)}
+      <button ref={browseButton} className="department-trigger" type="button" aria-expanded={browse} aria-controls={browse?"department-menu":undefined} onClick={()=>setOpenPath(browse?null:pathname)}>Explore <span aria-hidden="true">{browse?"−":"+"}</span></button>
+      {browse && <div id="department-menu" className="department-menu" onKeyDown={event=>{if(event.key==="Escape"){setOpenPath(null);browseButton.current?.focus();}}}>
+      {kalethonDepartments.map(dept=><section key={dept.slug}><Link onClick={()=>setOpenPath(null)} href={`/collections/${dept.slug}`}><strong>{dept.title} ↗</strong></Link>{dept.categories.map((category,index)=><Link key={category.title} onClick={()=>setOpenPath(null)} href={`/collections/${dept.slug}#category-${index+1}`}>{category.title}</Link>)}</section>)}
+      <section><strong>Personal & professional</strong><Link onClick={()=>setOpenPath(null)} href="/try-on">Virtual viewing room</Link><Link onClick={()=>setOpenPath(null)} href="/stylist">Style studio</Link><Link onClick={()=>setOpenPath(null)} href="/pro/designer">Team kit designer</Link><Link onClick={()=>setOpenPath(null)} href="/pro/quote">Wholesale enquiries</Link></section>
+      </div>}
     </nav>
     <div className="unified-header-actions">
       <Link className="unified-search" href="/search" aria-label="Search KALËTHON"><Search aria-hidden="true"/><span>Search</span></Link>

@@ -1656,3 +1656,13 @@ footer { padding: 70px 4vw 24px; background: var(--ink); color: #fff; }
 .search-quick-links a:focus-visible,.search-heading :is(input,button):focus-visible { outline:2px solid var(--oxblood); outline-offset:3px; }
 .search-heading input { font-size:16px; }
 @media (max-width:640px) { .hero-controls { gap:4px 10px; } .hero-index { display:none; } .search-heading button { min-width:82px; } }
+
+/* Department disclosure: keep discovery accessible and compact. */
+.department-trigger{font:inherit;text-transform:inherit;letter-spacing:inherit;min-height:44px;background:transparent;color:inherit;border:0;cursor:pointer;white-space:nowrap}
+.department-trigger:focus-visible,.department-menu a:focus-visible{outline:2px solid var(--oxblood);outline-offset:3px}
+.department-menu{position:absolute;top:100%;left:0;right:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;padding:28px max(4vw,24px);background:var(--paper);color:var(--ink);border-top:1px solid var(--stone);box-shadow:0 12px 24px #10110f20;max-height:75vh;overflow:auto;text-transform:none;letter-spacing:normal}
+.department-menu section{display:grid;align-content:start;gap:3px;min-width:0}
+.department-menu strong{font:400 23px/1.2 Georgia,serif}
+.department-menu a{display:flex;align-items:center;min-height:32px;font-size:13px;line-height:1.4}
+.department-menu a:hover{text-decoration:underline;text-underline-offset:4px}
+@media(max-width:1280px){.department-menu{display:none}}
