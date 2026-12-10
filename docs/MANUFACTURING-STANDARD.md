@@ -761,3 +761,7 @@ Supplier identity, mill/tannery, BOM and trims, fabric/finish swatches, graded P
 - [World Rugby Law 2](https://passport.world.rugby/laws-of-the-game/laws-by-number/2-ball/)
 
 The numerical targets above are internal proposals. Use the latest applicable standards and qualified lab methods for each market and product. Material blends, sizes and weights for existing published colourways must be reconciled individually; do not silently overwrite current customer-facing specifications. Full tech packs still need dimension drawings, artwork and exact bill of materials per design and colourway.
+
+## v0.2 supplement — 10 December 2026
+
+See [MANUFACTURING-V02.md](MANUFACTURING-V02.md) and the protected `/admin/specifications/measurements` workspace for the additional 10 Studio product families, 59 prototype graded measurement sheets, international references and specialist model dimensions. Earlier v0.1 product requirements are retained. ALO is a quality benchmark only.

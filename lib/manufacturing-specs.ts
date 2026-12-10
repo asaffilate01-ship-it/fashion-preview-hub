@@ -1,7 +1,7 @@
 // Versioned draft targets. Never treat this library as product certification or actual stock.
-export const specRevision="0.1";
-export const specPreamble="KALËTHON manufacturing standard v0.1 — 10 December 2026. Internal proposed sampling targets, not confirmed specifications of BOSS, HUGO, Ralph Lauren, Nike or Adidas and not proof of product compliance. Each exact fabric variant, grade, measurement, stitch map and acceptance test must be approved against physical samples and current lab methods before bulk manufacture or sale.";
-export const specGroups=["Lifestyle clothing","Performance clothing","Team sports","Combat apparel","Combat equipment","Sporting goods","Leather goods"] as const;
+export const specRevision="0.2";
+export const specPreamble="KALËTHON manufacturing standard v0.2 — 10 December 2026. Internal proposed sampling targets, not confirmed specifications of BOSS, HUGO, Ralph Lauren, Nike, Adidas or ALO and not proof of product compliance. Each exact fabric variant, grade, measurement, stitch map and acceptance test must be approved against physical samples and current lab methods before bulk manufacture or sale.";
+export const specGroups=["Lifestyle clothing","Performance clothing","Team sports","Combat apparel","Combat equipment","Sporting goods","Leather goods","Studio activewear"] as const;
 export const stitchProfiles={
   "knit": {
     "seams": "514 four-thread overlock: 14–16 stitches/3 cm (~12–14 SPI); 406 twin-needle cover hem: 14–16/3 cm, 4–6 mm gauge; 301 topstitch: 12–14/3 cm. 6 mm overlock allowance; 20–25 mm hem; tape shoulders, secure ends.",
@@ -55,7 +55,7 @@ export const stitchProfiles={
   }
 } as const;
 export type StitchProfile=keyof typeof stitchProfiles;
-export type ManufacturingSpec={id:string;name:string;group:typeof specGroups[number];fit:string;material:string;weight:string;profile:StitchProfile;construction:string;decoration:string;stage:string};
+export type ManufacturingSpec={id:string;name:string;group:typeof specGroups[number];fit:string;material:string;weight:string;profile:StitchProfile;construction:string;decoration:string;stage:string;sewing?:string;quality?:string};
 export const manufacturingSpecs:readonly ManufacturingSpec[]=[
   {
     "id": "KL-L01",
@@ -812,6 +812,146 @@ export const manufacturingSpecs:readonly ManufacturingSpec[]=[
     "construction": "Premium No.5 zipper, reinforced pocket entries, smooth lining and mobility fit; dye-lot matched panels",
     "decoration": "Small debossed label or approved internal woven branding; no protective riding claim",
     "stage": "Draft — sampling and approval required"
+  },
+  {
+    "id": "KL-A01",
+    "name": "Studio sports bra",
+    "group": "Studio activewear",
+    "fit": "Women UK 6–24 starting range; separate cup coverage trials",
+    "material": "82/18 nylon/elastane brushed double-knit; 140–170 GSM soft lining",
+    "weight": "240–260 GSM body",
+    "construction": "Wide 35–45 mm enclosed underband, smooth bound armhole, removable pad option with secure pocket; separate pad-free model.",
+    "decoration": "Soft tonal transfer; no hard chest badge or rough backing.",
+    "profile": "stretch",
+    "sewing": "514 overlock 14–16/30 mm; 406 cover 14–16/30 mm; soft textured looper; Tex 24–30 core-spun, Nm 70–80 stretch needle.",
+    "quality": "Underband recovery, fit/coverage and chafe; seam stretch and wash; light/medium support only after evidence.",
+    "stage": "Draft — sampling and approval required"
+  },
+  {
+    "id": "KL-A02",
+    "name": "Adjustable support sports bra",
+    "group": "Studio activewear",
+    "fit": "Women; UK/US band 28–44, cups A–F prototype programme",
+    "material": "78/22 polyester/elastane dense interlock, power-mesh back panel and soft lining",
+    "weight": "260–300 GSM body; 160–200 GSM mesh",
+    "construction": "Adjustable wide straps, enclosed edges, engineered cups and stable band, padded closure as approved.",
+    "decoration": "Soft printed logo or external stretch transfer, no abrasive lining.",
+    "profile": "stretch",
+    "sewing": "514 / 406 on stretch seams; qualified reinforced strap and closure attachment; Tex 30 core-spun; Nm 75–90 trial.",
+    "quality": "Independently measure motion, support, retention, strap pull, pressure and comfort; no high-support claim until verified.",
+    "stage": "Draft — sampling and approval required"
+  },
+  {
+    "id": "KL-A03",
+    "name": "Contoured yoga tank",
+    "group": "Studio activewear",
+    "fit": "Women UK 6–24; fitted, longline and separately approved built-in bra option",
+    "material": "84/16 nylon/elastane soft matte interlock",
+    "weight": "210–230 GSM",
+    "construction": "Soft binding, sculpted armhole, optional shelf bra subject to separate band/cup fit, no bulky seams.",
+    "decoration": "Low-profile stretch transfer, no contrast bleed.",
+    "profile": "stretch",
+    "sewing": "514 14–16/30 mm; 406 14–18/30 mm; 6 mm allowance; Tex 24–30, Nm 70–80.",
+    "quality": "Stretch/recovery, opacity, chafe and wash appearance; shelf support separately tested.",
+    "stage": "Draft — sampling and approval required"
+  },
+  {
+    "id": "KL-A04",
+    "name": "High-rise biker short",
+    "group": "Studio activewear",
+    "fit": "Women UK 6–24; 6 and 8 in inseam options",
+    "material": "78/22 nylon/elastane dense matte interlock",
+    "weight": "250–280 GSM",
+    "construction": "Double-layer 80–100 mm waistband, gusset, smooth leg opening; optional side pocket.",
+    "decoration": "Small stretch transfer; no stiff logo at gusset or leg opening.",
+    "profile": "stretch",
+    "sewing": "514 / 607 14–16/30 mm; 406 cover 14–18/30 mm; Tex 24–30 and textured looper; Nm 70–90.",
+    "quality": "Squat-opacity at intended stretch, recovery, chafe, seam burst, repeated laundering.",
+    "stage": "Draft — sampling and approval required"
+  },
+  {
+    "id": "KL-A05",
+    "name": "Flared studio leggings",
+    "group": "Studio activewear",
+    "fit": "Women UK 6–24; petite / regular / tall length",
+    "material": "80/20 nylon/elastane soft matte dense jersey",
+    "weight": "250–280 GSM",
+    "construction": "High-rise double waistband, gusset, controlled knee-to-flare shape, clean hem.",
+    "decoration": "Subtle stretch transfer; optional tonal side branding.",
+    "profile": "stretch",
+    "sewing": "514 / 607 14–16/30 mm; 406 cover 14–18/30 mm; 6–8 mm allowance; Tex 24–30; Nm 70–90.",
+    "quality": "Opacity and recovery; flare symmetry and hem drape; test seam extension and abrasion.",
+    "stage": "Draft — sampling and approval required"
+  },
+  {
+    "id": "KL-A06",
+    "name": "Sculpt 7/8 leggings",
+    "group": "Studio activewear",
+    "fit": "Women UK 6–24; 24-inch regular inseam, full length option as separate model",
+    "material": "78/22 polyester/elastane dense performance interlock; matte or subtle sheen by approval",
+    "weight": "260–290 GSM",
+    "construction": "Double-layer contoured waistband, gusset and minimal front seam where prototype permits; bonded seams only after peel and wash tests.",
+    "decoration": "Low-migration stretch transfer or compatible sublimation.",
+    "profile": "stretch",
+    "sewing": "514 / 607 14–16/30 mm; 406 14–18/30 mm; Tex 24–30; Nm 70–90.",
+    "quality": "Opacity at stretch, seam extension, dimensional recovery, moisture management and colourfastness.",
+    "stage": "Draft — sampling and approval required"
+  },
+  {
+    "id": "KL-A07",
+    "name": "Cropped studio sweatshirt",
+    "group": "Studio activewear",
+    "fit": "Women UK 6–24; relaxed crop and longer version",
+    "material": "85/15 combed cotton/polyester brushed fleece",
+    "weight": "360–400 GSM",
+    "construction": "Dropped shoulder, rib cuff and wide rib hem; retain intended waist coverage; optional side vents.",
+    "decoration": "Fine K embroidery or soft water-based screen print.",
+    "profile": "fleece",
+    "sewing": "514 overlock 12–14/30 mm; 406 12–14/30 mm; Tex 30–40; Nm 80–100; 8–10 mm allowance.",
+    "quality": "Pilling ≥4, ≤3% shrinkage, rib recovery and hem symmetry.",
+    "stage": "Draft — sampling and approval required"
+  },
+  {
+    "id": "KL-A08",
+    "name": "Oversized studio sweatshirt",
+    "group": "Studio activewear",
+    "fit": "Men/unisex XS–3XL; separate women UK 6–24 oversized block",
+    "material": "80/20 compact cotton-face polyester-blend fleece, brushed inner",
+    "weight": "420–460 GSM",
+    "construction": "Dropped shoulder, wide sleeve, 2×2 rib, taped neck, spacious body.",
+    "decoration": "Tonal embroidery, low-profile badge or soft screen print.",
+    "profile": "fleece",
+    "sewing": "514 12–14/30 mm; 406 12–14/30 mm; 301 topstitch 10–12/30 mm; Tex 30–40, Nm 80–100.",
+    "quality": "Wash stability and pilling; no twisted sleeves; test drape and rib recovery.",
+    "stage": "Draft — sampling and approval required"
+  },
+  {
+    "id": "KL-A09",
+    "name": "Tennis / studio dress",
+    "group": "Studio activewear",
+    "fit": "Women UK 6–24; regular and modest length; separate inner-short sizing",
+    "material": "85/15 polyester/elastane interlock; 80/20 nylon/elastane inner short",
+    "weight": "190–220 GSM body; 220–250 GSM inner short",
+    "construction": "Contoured bodice, unrestricted shoulder, flared skirt and opaque removable or integrated inner short; ball pocket if approved.",
+    "decoration": "Soft transfer, nonabrasive seams and no hard logo.",
+    "profile": "stretch",
+    "sewing": "514 / 406 14–16/30 mm; 607 at chafe points; Tex 24–30; Nm 70–90; 6–8 mm allowance.",
+    "quality": "Coverage in movement, opacity, seam stretch, ball pocket security and wash.",
+    "stage": "Draft — sampling and approval required"
+  },
+  {
+    "id": "KL-A10",
+    "name": "Studio lounge jogger",
+    "group": "Studio activewear",
+    "fit": "Men/unisex and separate women; matching co-ord with KL-A08 / KL-A07",
+    "material": "80/20 compact cotton/polyester loopback or brushed fleece",
+    "weight": "380–420 GSM",
+    "construction": "Relaxed seat, enclosed elastic, premium drawcord (adult), clean deep pockets and rib or open hem.",
+    "decoration": "Small tonal embroidery or approved low-profile transfer.",
+    "profile": "fleece",
+    "sewing": "514 12–14/30 mm; 406 12–14/30 mm; reinforce pockets; Tex 30–40, Nm 80–100.",
+    "quality": "Pilling, wash stability, matching dye lots, pocket strength and waistband recovery.",
+    "stage": "Draft — sampling and approval required"
   }
 ];
 export const commonQualityRules=[
@@ -865,6 +1005,9 @@ export const commonQualityRules=[
   ]
 ] as const;
 export const manufacturingReferences=[
+  ["ALO Airbrush activewear (benchmark only)","https://content.aloyoga.com/products/w5473r-high-waist-airbrush-legging-white"],
+  ["ALO Airlift activewear (benchmark only)","https://content.aloyoga.com/products/w54184r-airlift-high-waist-sleek-legging-black"],
+  ["ALO sports bra fit guide (benchmark only)","https://www.aloyoga.com/it-sm/blogs/alo-blog/how-to-choose-the-right-sports-bra-for-you"],
   [
     "Ralph Lauren cotton mesh polo (benchmark only)",
     "https://www.ralphlauren.co.uk/en/the-iconic-classic-fit-mesh-polo-401480.html"
@@ -907,4 +1050,4 @@ export const manufacturingReferences=[
   ]
 ] as const;
 export function filterManufacturingSpecs(group:string,query:string){const terms=query.toLowerCase().trim().split(/\s+/).filter(Boolean);return manufacturingSpecs.filter(s=>(!group||s.group===group)&&terms.every(t=>[s.id,s.name,s.group,s.fit,s.material,s.weight,s.construction,s.decoration].join(" ").toLowerCase().includes(t)));}
-export function factoryBrief(spec:ManufacturingSpec){const p=stitchProfiles[spec.profile];return [specPreamble,"",spec.id+" | "+spec.name+" | "+spec.stage,"Fit and range: "+spec.fit,"Material: "+spec.material,"Weight/thickness: "+spec.weight,"Construction: "+spec.construction,"Seams: "+p.seams,"Thread/needle: "+p.thread,"Profile quality: "+p.quality,"Decoration: "+spec.decoration,"",...commonQualityRules.map(([name,value])=>name+": "+value),"","Supplier / factory: __________________","BOM & material lot: __________________","Signed drawing / graded POM: __________________","Sample / artwork revision: __________________","Lab report references: __________________","Reviewer / approval / date: __________________","DRAFT: no production or publication authorised."].join("\n");}
+export function factoryBrief(spec:ManufacturingSpec){const p=stitchProfiles[spec.profile];return [specPreamble,"",spec.id+" | "+spec.name+" | "+spec.stage,"Fit and range: "+spec.fit,"Material: "+spec.material,"Weight/thickness: "+spec.weight,"Construction: "+spec.construction,"Seams and sewing: "+(spec.sewing??p.seams),"Thread/needle: "+(spec.sewing?"See product-specific schedule above; confirm by sew trial.":p.thread),"Product quality: "+(spec.quality??p.quality),"Decoration: "+spec.decoration,"",...commonQualityRules.map(([name,value])=>name+": "+value),"","Supplier / factory: __________________","BOM & material lot: __________________","Signed drawing / graded POM: __________________","Sample / artwork revision: __________________","Lab report references: __________________","Reviewer / approval / date: __________________","DRAFT: no production or publication authorised."].join("\n");}

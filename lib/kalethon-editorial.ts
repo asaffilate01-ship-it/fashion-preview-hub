@@ -46,6 +46,7 @@ export const departmentEditorial: Record<string, DepartmentEditorial> = {
       photo("/campaign/hero-casual-motion-v2.jpg", "KALËTHON movement and training campaign"),
     ],
   },
+  studio: { lead: "Soft structure. Free movement.", visual: concept("/editorial/studio-overview.svg", "Original concept line illustrations of studio activewear and relaxed clothing"), caption: "Studio concepts in development; not photographs or approved products.", categories: [concept("/editorial/studio-support.svg", "Illustrated studio bra and yoga tank concepts"), concept("/editorial/studio-movement.svg", "Illustrated leggings and dress concepts"), concept("/editorial/studio-lounge.svg", "Illustrated oversized sweatshirt and jogger concepts")] },
   equipment: {
     lead: "The essentials of play, considered.",
     visual: concept("/editorial/equipment-overview.svg", "Illustrated concepts of cricket, football and racket-sport equipment"),

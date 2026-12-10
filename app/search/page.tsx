@@ -41,7 +41,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     department.title, department.kicker, department.description,
     ...department.categories.flatMap((category) => [category.title, ...category.products]),
   ]));
-  const enquiries = safeQuery ? kalethonDepartments.filter(d=>["equipment","leather","fight","team-pro"].includes(d.slug)).flatMap(dept=>dept.categories.flatMap(category=>category.products.filter(product=>matches([product,category.title,dept.title])).map(product=>({department:dept.slug,category:category.title,product,title:dept.title})))) : [];
+  const enquiries = safeQuery ? kalethonDepartments.filter(d=>["equipment","leather","fight","team-pro","studio"].includes(d.slug)).flatMap(dept=>dept.categories.flatMap(category=>category.products.filter(product=>matches([product,category.title,dept.title])).map(product=>({department:dept.slug,category:category.title,product,title:dept.title})))) : [];
   const resultCount = garments.length + sports.length + stories.length + departments.length + enquiries.length;
   return <main className="search-page">
     <SiteNavigation />

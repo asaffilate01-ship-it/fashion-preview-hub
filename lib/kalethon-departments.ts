@@ -23,6 +23,11 @@ export const kalethonDepartments: KalethonDepartment[] = [
     { title: "Golf", products: ["Golf polos", "Quarter-zip midlayers", "Golf trousers", "Golf shorts", "Performance gilet", "Golf outerwear"] },
     { title: "Training & running", products: ["Training shirts", "Technical shorts", "Training joggers", "Performance fleece", "Tracksuits"] }
   ] },
+  { slug: "studio", title: "Studio", kicker: "Studio-to-street movement", description: "An original luxury activewear and leisurewear concept collection. Fit, support and performance require physical approval before sale.", categories: [
+    { title: "Studio tops & support", products: ["Studio sports bra", "Adjustable support sports bra", "Contoured yoga tank"] },
+    { title: "Sculpt & movement", products: ["High-rise biker short", "Flared studio leggings", "Sculpt 7/8 leggings", "Tennis / studio dress"] },
+    { title: "Studio lounge", products: ["Cropped studio sweatshirt", "Oversized studio sweatshirt", "Studio lounge jogger"] }
+  ] },
   { slug: "equipment", title: "Sports Goods", kicker: "The equipment collection", description: "Equipment concepts for clubs, academies and individual athletes. Specifications, supplier samples and relevant safety testing must be approved before sale.", categories: [
     { title: "Cricket", products: ["Cricket bats", "Cricket balls", "Batting gloves", "Batting pads", "Cricket kit bags"] },
     { title: "Football", products: ["Match footballs", "Training footballs", "Training cones", "Equipment bags"] },

@@ -13,6 +13,7 @@ const primaryLinks = [
   { href: "/collections/men", label: "Men" },
   { href: "/collections/women", label: "Women" },
   { href: "/collections/sport", label: "Sport" },
+  { href: "/collections/studio", label: "Studio" },
   { href: "/collections/equipment", label: "Sports goods" },
   { href: "/collections/leather", label: "Leather" },
   { href: "/collections/fight", label: "Fight" },
@@ -37,7 +38,7 @@ export default function SiteNavigation({ home = false }: { home?: boolean }) {
   return <><header className={`${home ? "site-header" : "journal-header"} unified-site-header`}>
     <Link className={home ? "brand" : "journal-brand unified-brand"} href="/" aria-label="KALËTHON home"><Mark/><span>KALËTHON</span></Link>
     <nav className={home ? "primary-nav unified-desktop-nav" : "unified-desktop-nav"} aria-label="Primary navigation">
-      {primaryLinks.filter(link=>!["/collections/equipment","/try-on","/stylist"].includes(link.href)).map((link) => <Link className={active(link.href) ? "is-active" : ""} href={link.href} key={link.href} aria-current={pathname === link.href ? "page" : undefined}>{link.label}</Link>)}
+      {primaryLinks.filter(link=>!["/collections/equipment","/collections/studio","/try-on","/stylist"].includes(link.href)).map((link) => <Link className={active(link.href) ? "is-active" : ""} href={link.href} key={link.href} aria-current={pathname === link.href ? "page" : undefined}>{link.label}</Link>)}
       <button ref={browseButton} className="department-trigger" type="button" aria-expanded={browse} aria-controls={browse?"department-menu":undefined} onClick={()=>setOpenPath(browse?null:pathname)}>Explore <span aria-hidden="true">{browse?"−":"+"}</span></button>
       {browse && <div id="department-menu" className="department-menu" onKeyDown={event=>{if(event.key==="Escape"){setOpenPath(null);browseButton.current?.focus();}}}>
       {kalethonDepartments.map(dept=><section key={dept.slug}><Link onClick={()=>setOpenPath(null)} href={`/collections/${dept.slug}`}><strong>{dept.title} ↗</strong></Link>{dept.categories.map((category,index)=><Link key={category.title} onClick={()=>setOpenPath(null)} href={`/collections/${dept.slug}#category-${index+1}`}>{category.title}</Link>)}</section>)}
