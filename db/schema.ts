@@ -308,3 +308,6 @@ export const commerceTradeHandoverEvents = sqliteTable("commerce_trade_handover_
 export const commerceManufacturingSampleRevisions=sqliteTable("commerce_manufacturing_sample_revisions",{
  sampleId:text("sample_id").notNull(),version:integer("version").notNull(),status:text("status").notNull(),detailsJson:text("details_json").notNull(),createdBy:text("created_by").notNull(),actor:text("actor").notNull(),note:text("note").notNull(),createdAt:text("created_at").notNull()
 },table=>[uniqueIndex("commerce_manufacturing_sample_revision_unique").on(table.sampleId,table.version),index("commerce_manufacturing_sample_time_idx").on(table.createdAt,table.sampleId,table.version)]);
+
+// Internal append-only factory records; never write into the commerce inventory ledger.
+export const commerceFactoryRecordRevisions=sqliteTable("commerce_factory_record_revisions",{recordId:text("record_id").notNull(),version:integer("version").notNull(),kind:text("kind").notNull(),status:text("status").notNull(),detailsJson:text("details_json").notNull(),createdBy:text("created_by").notNull(),actor:text("actor").notNull(),note:text("note").notNull(),createdAt:text("created_at").notNull()},t=>[uniqueIndex("commerce_factory_record_revision_unique").on(t.recordId,t.version),index("commerce_factory_records_kind_time").on(t.kind,t.createdAt,t.recordId,t.version)]);
