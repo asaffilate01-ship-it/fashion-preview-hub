@@ -13,6 +13,6 @@ export default async function SpecificationsPage(){
   <header className={styles.header}><Link href="/admin">← Operations dashboard</Link><span>KALËTHON / Technical standards</span></header>
   <div className={styles.hero}><p className={styles.kicker}>Product development / {manufacturingSpecs.length} draft specifications</p><h1>Manufacturing <em>standards.</em></h1><p>{specPreamble}</p></div>
   <p className={styles.notice}>Reference library only. Download a factory brief, attach signed drawings and test evidence, and review with the supplier. This page cannot approve samples, create stock, certify products or publish listings.</p>
-  <div className={styles.footer}><Link href="/admin/specifications/measurements">International sizing and 59 graded POM tables ↗</Link></div><SpecificationLibrary/>
+  <div className={styles.footer}><Link href="/admin/specifications/measurements">International sizing and 59 graded POM tables ↗</Link><Link href="/admin/specifications/samples">Sample evidence register ↗</Link></div><SpecificationLibrary/>
  </main>;
 }

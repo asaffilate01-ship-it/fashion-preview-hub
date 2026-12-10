@@ -1,0 +1,7 @@
+# Internal sample evidence register
+
+Use /admin/specifications/samples. Production users create draft records and append revisions; an independent overview-authorised reviewer records sample approval or requests changes. Merchandising users can read. The register stores document references, not uploaded evidence; verify physical samples and external documents independently. Approval never places a purchase order, alters inventory, publishes a listing or authorises bulk manufacturing.
+
+The dedicated D1 bootstrap in db/manufacturing-samples.ts creates an append-only revision table when an authorised request first accesses the register. Existing commerce tables are not altered. Production deployment must verify DB binding, restricted origin and trusted gateway identity, no-store API responses and authorised roles. All records are internal; no supplier login or external sharing is provided. Latest 50 records and last 100 revisions are visible; no archival or search backend yet. Separate procurement, factory qualification and evidence storage remain outstanding.
+
+Record revision and model separately from manufacturing family. Garment families require a linked v0.2 block; equipment and small leather goods require an actual model drawing. All six evidence references, colourway, factory, size set and material lot are required before submission. Independent reviewer must be different from creator and submitting staff account. No certification inferred from the document reference. Retain full evidence in the controlled company document system.

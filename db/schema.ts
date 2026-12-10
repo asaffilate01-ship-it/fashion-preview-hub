@@ -303,3 +303,8 @@ export const commerceTradeHandoverEvents = sqliteTable("commerce_trade_handover_
   detail: text("detail").notNull().default(""),
   createdAt: text("created_at").notNull(),
 }, (table) => [index("commerce_trade_handover_events_id_idx").on(table.handoverId, table.createdAt)]);
+
+// Versioned internal physical sample evidence; separate from order and catalogue data.
+export const commerceManufacturingSampleRevisions=sqliteTable("commerce_manufacturing_sample_revisions",{
+ sampleId:text("sample_id").notNull(),version:integer("version").notNull(),status:text("status").notNull(),detailsJson:text("details_json").notNull(),createdBy:text("created_by").notNull(),actor:text("actor").notNull(),note:text("note").notNull(),createdAt:text("created_at").notNull()
+},table=>[uniqueIndex("commerce_manufacturing_sample_revision_unique").on(table.sampleId,table.version),index("commerce_manufacturing_sample_time_idx").on(table.createdAt,table.sampleId,table.version)]);
