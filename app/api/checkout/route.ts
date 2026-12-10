@@ -12,6 +12,7 @@ import {
 import { recoverExpiredCheckoutStock } from "@/lib/recover-checkout-stock";
 import { stripeConnection } from "@/lib/stripe-connection";
 import { checkoutPolicy } from "@/lib/checkout-policy";
+import { deliveryPolicy,applyDeliveryPolicy } from "@/lib/delivery-policy";
 import { getCommerceProductForCheckout, reserveCheckoutStock } from "@/db/commerce";
 import { featuredProducts } from "@/lib/featured-products";
 import { rateLimitResponse } from "@/lib/rate-limit";
@@ -100,11 +101,15 @@ export async function POST(request: Request) {
 
   const stripe = stripeConnection();
   const policy = checkoutPolicy(process.env);
+  const delivery=deliveryPolicy(process.env);
   if (!policy.enabled) return NextResponse.json({ code: "ordering_paused", message: "Online ordering is paused. Your selection remains in your bag." }, { status: 503 });
   if (!stripe || !policy.webhookReady) return NextResponse.json({ code: "not_configured", message: "Secure checkout is temporarily unavailable while the live payment connection is completed." }, { status: 503 });
   try {
     const body = await request.json().catch(() => null) as Record<string, unknown> | null;
     if (!body || typeof body !== "object") return NextResponse.json({ message: "Invalid order." }, { status: 400 });
+    if(delivery.mode==="blocked")return NextResponse.json({message:"Delivery configuration is unavailable."},{status:503});
+    const deliveryFields=new URLSearchParams();
+    if(!applyDeliveryPolicy(deliveryFields,delivery,body.deliveryCountry))return NextResponse.json({message:"Select an available delivery country before checkout."},{status:400});
     const submittedItems = Array.isArray(body.items) ? body.items : [singleItem(body)];
     if (body.termsAccepted !== true || typeof body.marketingConsent !== "boolean" || submittedItems.length < 1 || submittedItems.length > 12 || !submittedItems.every(validItem)) {
       return NextResponse.json({ message: "The bag or garment specification was not valid." }, { status: 400 });
@@ -143,13 +148,14 @@ export async function POST(request: Request) {
     form.set("phone_number_collection[enabled]", "true");
     form.set("allow_promotion_codes", "true");
     form.set("consent_collection[terms_of_service]", "required");
-    ["GB", "US", "CA", "AE", "DE", "FR", "IE", "IT", "ES", "NL", "AU", "NZ", "PK"].forEach((country, index) => form.set(`shipping_address_collection[allowed_countries][${index}]`, country));
+    deliveryFields.forEach((value,key)=>form.set(key,value));
     items.forEach((item, index) => {
       const product = resolvedProducts[index]!;
       const description = `${item.bodyColour} / ${item.finish} / ${item.sleeve} / ${item.fit} fit / ${item.branding} / ${item.size}`;
       form.set(`line_items[${index}][quantity]`, String(item.quantity));
       form.set(`line_items[${index}][price_data][currency]`, "gbp");
       form.set(`line_items[${index}][price_data][unit_amount]`, String(product.amount));
+      if(delivery.mode==="managed"&&delivery.tax!=="manual")form.set(`line_items[${index}][price_data][tax_behavior]`,delivery.tax==="automatic-inclusive"?"inclusive":"exclusive");
       form.set(`line_items[${index}][price_data][product_data][name]`, `KALËTHON ${product.name}`);
       form.set(`line_items[${index}][price_data][product_data][description]`, description);
       form.set(`line_items[${index}][price_data][product_data][images][0]`, `${origin}${product.image}`);
