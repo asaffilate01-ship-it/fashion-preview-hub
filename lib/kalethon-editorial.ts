@@ -64,6 +64,7 @@ export const departmentEditorial: Record<string, DepartmentEditorial> = {
     categories: [
       concept("/editorial/leather-bags.svg", "Original concept illustration of a leather weekender"),
       concept("/editorial/leather-small.svg", "Original concept illustration of wallets and cardholders"),
+      concept("/editorial/outerwear.svg", "Illustrated outerwear silhouette for the proposed leather jacket range"),
     ],
   },
   fight: {

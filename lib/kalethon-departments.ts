@@ -29,9 +29,10 @@ export const kalethonDepartments: KalethonDepartment[] = [
     { title: "Racket sports", products: ["Tennis rackets", "Padel rackets", "Pickleball paddles", "Racket bags", "Tennis balls"] },
     { title: "Training accessories", products: ["Resistance bands", "Skipping ropes", "Training mats", "Sports equipment bags"] }
   ] },
-  { slug: "leather", title: "Leather", kicker: "Leather goods", description: "A focused collection of finely crafted leather accessories and travel essentials. No leather clothing or footwear.", categories: [
+  { slug: "leather", title: "Leather", kicker: "Leather goods", description: "A focused collection of finely crafted leather accessories, travel essentials and proposed leather jackets. No footwear.", categories: [
     { title: "Bags", products: ["Leather weekender", "Leather duffel bag", "Travel holdall", "Leather backpack", "Briefcase", "Messenger bag", "Crossbody bag", "Wash bag", "Structured handbag", "Tote bag", "Shoulder bag", "Laptop folio"] },
-    { title: "Small leather goods", products: ["Bifold wallet", "Cardholder", "Passport holder", "Document holder", "Key case", "Leather belt", "Zip-around purse", "Leather pouch"] }
+    { title: "Small leather goods", products: ["Bifold wallet", "Cardholder", "Passport holder", "Document holder", "Key case", "Leather belt", "Zip-around purse", "Leather pouch"] },
+    { title: "Leather jackets", products: ["Men’s leather jacket", "Women’s leather jacket", "Leather bomber jacket"] }
   ] },
   { slug: "fight", title: "Fight", kicker: "Combat performance", description: "A specialist range for boxing, MMA, gyms and athletes. Technical specifications and protective testing must be approved before sale.", categories: [
     { title: "Gloves & protection", products: ["Boxing training gloves", "Sparring gloves", "MMA training gloves", "MMA competition gloves", "Boxing headgear", "Shin guards", "Groin protectors"] },
