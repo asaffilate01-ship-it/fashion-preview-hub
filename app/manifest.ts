@@ -8,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     scope: "/",
     display: "standalone",
-    orientation: "portrait-primary",
+    orientation: "any",
     background_color: "#f4efe8",
     theme_color: "#10110f",
     categories: ["shopping", "sports", "lifestyle"],
@@ -19,6 +19,7 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       { name: "Shop KALËTHON", short_name: "Shop", url: "/#pieces", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
+      { name: "Sports goods", short_name: "Equipment", url: "/collections/equipment", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
       { name: "Virtual viewing room", short_name: "Try on", url: "/try-on", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
     ],
   };

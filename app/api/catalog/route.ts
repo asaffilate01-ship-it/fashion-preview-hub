@@ -12,7 +12,7 @@ export async function GET(request: Request) {
     if (review) await recoverExpiredCheckoutStock(stripeConnection());
     const cacheControl = review
       ? "private, no-store" : "public, s-maxage=60, stale-while-revalidate=300";
-    return NextResponse.json({ products: await getPublishedCatalogue() }, { headers: { "Cache-Control": cacheControl } });
+    return NextResponse.json({ products: await getPublishedCatalogue({seed:false}) }, { headers: { "Cache-Control": cacheControl } });
   } catch {
     return NextResponse.json(
       { products: [], databaseReady: false, reason: "The catalogue is temporarily unavailable." },
