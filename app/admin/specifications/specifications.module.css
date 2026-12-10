@@ -19,3 +19,5 @@
 .library :is(button,a,input,select,summary):focus-visible{outline:2px solid var(--oxblood);outline-offset:3px}
 @media(max-width:1100px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:680px){.grid,.controls{grid-template-columns:minmax(0,1fr)}.card,.common{padding:15px}}
+
+.measurementLink{display:block;min-height:44px;padding:10px;border:1px solid var(--stone);text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
