@@ -54,3 +54,7 @@ The read-only `lookup_size_guide` tool accepts a garment size label such as `M`,
 ### v0.2 manufacturing and size controls
 
 Use `/admin/specifications` and `/admin/specifications/measurements` for the 73 draft product-family briefs and 59 graded POM blocks. Draft dimensions are not approved size charts; retain actual SKU and physical sample approval gates. The Studio range remains enquiry-only. Confirm each approved label, pattern revision, size set and lab report before publishing any new offer.
+
+### Optional customer account pilot
+
+The account is disabled unless both `KALETHON_CUSTOMER_ACCOUNTS_ENABLED=true` and `KALETHON_CUSTOMER_GATEWAY_VERIFIED=true` are set with the Sites identity provider. The second switch is a merchant attestation, not automatic verification. Before enabling, confirm the gateway issues a verified email header, strips caller-supplied identity headers, protects the direct origin, and never caches private HTML or API responses. Test two independent customers and a forged identity request. See `docs/CUSTOMER-ACCOUNT.md`. Do not enable without approval.

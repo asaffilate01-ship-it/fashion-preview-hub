@@ -14,7 +14,7 @@ export default function ContactPage() {
   return <main className="contact-page">
     <SiteNavigation />
     <section className="contact-shell">
-      <div className="contact-intro"><p className="eyebrow">Client service</p><h1>How can we<br/><em>help?</em></h1><p>Questions about a garment, fit, delivery, an existing order or the private virtual viewing room are handled by the KALËTHON team.</p><div><small>Email</small><a href="mailto:hello@kalethon.com">hello@kalethon.com</a></div><div><small>Response time</small><b>Within two working days</b></div></div>
+      <div className="contact-intro"><p className="eyebrow">Client service</p><h1>How can we<br/><em>help?</em></h1><p>Questions about a garment, fit, delivery, an existing order or the private virtual viewing room are handled by the KALËTHON team.</p><div><small>Order history</small><Link href="/account">Your KALËTHON account ↗</Link></div><div><small>Email</small><a href="mailto:hello@kalethon.com">hello@kalethon.com</a></div><div><small>Response time</small><b>Within two working days</b></div></div>
       <ContactForm />
     </section>
     <footer className="journal-footer"><Link href="/">KALËTHON</Link><p>Poise in motion.</p><Link href="/legal">Customer care</Link></footer>
