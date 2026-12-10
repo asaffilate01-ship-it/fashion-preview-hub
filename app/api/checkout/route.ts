@@ -48,13 +48,13 @@ function validItem(value: unknown): value is BagItem {
   );
 }
 
-type ResolvedProduct = { name: string; image: string; amount: number; sku: string; available: number; tracked: boolean };
+type ResolvedProduct = { name: string; image: string; amount: number; sku: string; available: number; tracked: boolean; inventorySku?:string };
 
 async function resolveProduct(item: BagItem): Promise<ResolvedProduct | null> {
   // Checkout must not fall back to static pricing or accept archived/unpublished products.
   if (!item.sku) return null;
   try {
-    const managed = await getCommerceProductForCheckout(item.sku);
+    const managed = await getCommerceProductForCheckout(item.sku, item.size);
     if (!managed || (item.sku !== managed.id && item.sku !== managed.sku)) return null;
     const featured = featuredProducts.find((product) => product.sku === managed.sku);
     if (featured && (
@@ -77,6 +77,7 @@ async function resolveProduct(item: BagItem): Promise<ResolvedProduct | null> {
       sku: managed.sku,
       available: Number(managed.available),
       tracked: Boolean(managed.tracked),
+      inventorySku: managed.inventorySku,
     };
   } catch {
     // A missing commerce database is not a reason to take a payment.
@@ -123,16 +124,17 @@ export async function POST(request: Request) {
     }
     // Inventory belongs to the managed product, not each separate basket line.
     // Combine line quantities so splitting the same SKU cannot bypass the stock check.
-    const requested = new Map<string, { quantity: number; available: number; tracked: boolean; price: number }>();
+    const requested = new Map<string, {sku:string;inventorySku?:string;quantity:number;available:number;tracked:boolean;price:number}>();
     for (let index = 0; index < items.length; index += 1) {
       const product = resolvedProducts[index]!;
-      const existing = requested.get(product.sku);
-      requested.set(product.sku, { quantity: (existing?.quantity ?? 0) + items[index].quantity, available: product.available, tracked: product.tracked, price: product.amount });
+      const key=product.inventorySku?"variant:"+product.inventorySku:product.sku;
+      const existing = requested.get(key);
+      requested.set(key, {sku:product.sku,inventorySku:product.inventorySku, quantity: (existing?.quantity ?? 0) + items[index].quantity, available: product.available, tracked: product.tracked, price: product.amount });
     }
     if ([...requested.values()].some((item) => item.tracked && item.quantity > item.available)) {
       return NextResponse.json({ message: "There is not enough stock for the quantities in your bag. Please reduce the quantity." }, { status: 409 });
     }
-    const holds = Array.from(requested, ([sku, line]) => ({ sku, ...line })).filter((line) => line.tracked);
+    const holds = Array.from(requested.values()).filter((line) => line.tracked);
     const origin = storefrontOrigin(request);
     const form = new URLSearchParams();
     form.set("mode", "payment");
@@ -162,6 +164,7 @@ export async function POST(request: Request) {
       form.set(`line_items[${index}][price_data][product_data][metadata][specification]`, description);
       form.set(`line_items[${index}][price_data][product_data][metadata][product_id]`, item.productId);
       form.set(`line_items[${index}][price_data][product_data][metadata][sku]`, product.sku);
+      if(product.inventorySku)form.set(`line_items[${index}][price_data][product_data][metadata][inventory_sku]`,product.inventorySku);
     });
     form.set("metadata[item_count]", String(items.reduce((total, item) => total + item.quantity, 0)));
     form.set("metadata[site_terms_accepted]", "true");

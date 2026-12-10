@@ -6,16 +6,18 @@ export function reviewBag(items: BagItem[], catalogue: StorefrontProduct[]) {
   for (const product of catalogue) byReference.set(product.sku, product);
   const products = items.map((item) => byReference.get(item.sku ?? ""));
   const quantities = new Map<string, number>();
+  const keyFor=(product:StorefrontProduct,size:string)=>product.sizeAvailability?product.sku+"|"+size:product.sku;
   items.forEach((item, index) => {
     const product = products[index];
-    if (product) quantities.set(product.sku, (quantities.get(product.sku) ?? 0) + item.quantity);
+    if(product){const key=keyFor(product,item.size);quantities.set(key,(quantities.get(key)??0)+item.quantity);}
   });
   return items.map((item, index) => {
     const product = products[index];
     let problem = "";
     if (!product) problem = "This colourway is unavailable. Remove it to continue.";
+    else if(product.tracked&&product.sizeAvailability&&(!Object.hasOwn(product.sizeAvailability,item.size)||(product.sizeAvailability[item.size]??0)<(quantities.get(keyFor(product,item.size))??0)))problem="Not enough stock in this size. Choose another size or reduce quantity.";
     else if (product.tracked && product.available <= 0) problem = "Out of stock. Remove this colourway to continue.";
-    else if (product.tracked && quantities.get(product.sku)! > product.available) {
+    else if (product.tracked && !product.sizeAvailability && quantities.get(product.sku)! > product.available) {
       problem = `Only ${product.available} available across all sizes. Reduce the quantity in your bag.`;
     }
     return { item, product, problem };

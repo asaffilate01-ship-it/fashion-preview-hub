@@ -39,7 +39,7 @@ export default function ProductDetailClient({ product }: { product: FeaturedProd
     return () => controller.abort();
   }, [product.sku]);
 
-  const available = availability.state === "ready" && Boolean(availability.product);
+  const available = availability.state === "ready" && Boolean(availability.product) && (!size || !availability.product?.sizeAvailability || (availability.product.sizeAvailability[size]??0)>0);
   const managed = availability.product;
   const add = () => {
     if (!available || !bagReady || !managed || !product.sizes.includes(size)) return;
@@ -101,7 +101,7 @@ export default function ProductDetailClient({ product }: { product: FeaturedProd
             </div>
             <select id="kalethon-size" value={size} onChange={(event) => { setSize(event.target.value); setFeedback(""); }} className={styles.sizeSelect}>
               <option value="">Choose your size</option>
-              {product.sizes.map((option) => <option key={option} value={option}>{option}</option>)}
+              {product.sizes.map((option) => <option key={option} value={option} disabled={Boolean(managed?.sizeAvailability&&(managed.sizeAvailability[option]??0)<=0)}>{option}{managed?.sizeAvailability&&(managed.sizeAvailability[option]??0)<=0?" — sold out":""}</option>)}
             </select>
             <p className="size-measurement" role="status">{sizeMeasurement(size)}</p>
             <button className={styles.buyButton} type="button" onClick={add} disabled={!available || !size || !bagReady}>
@@ -109,7 +109,7 @@ export default function ProductDetailClient({ product }: { product: FeaturedProd
             </button>
             <SavePiece slug={product.slug} />
             <p role="status" aria-live="polite" style={{ minHeight: 25, marginTop: 12, fontSize: 13 }}>{feedback || (availability.state === "unavailable" ? "Ordering is unavailable until current catalogue and stock details are confirmed." : "")}</p>
-            {available && <p className={styles.stockNote}>Available stock is checked by product; individual size availability is not yet guaranteed.</p>}
+            {available && <p className={styles.stockNote}>{managed?.sizeAvailability?"Stock is checked for your selected size.":"Available stock is checked by product; individual size availability is not yet guaranteed."}</p>}
             {feedback && <Link href="/bag" style={{ display: "inline-block", marginTop: 6, color: "inherit", textDecoration: "underline" }}>View bag ↗</Link>}
           </div>
           {fitGroup && <details style={{ marginTop: 24 }}><summary style={{ cursor: "pointer", padding: "14px 0", fontSize: 15 }}>Find your chart size ↗</summary><FitFinder group={fitGroup} allowedSizes={product.sizes} isSet={product.category === "Sets"} onSelect={(next) => { setSize(next); setFeedback(""); }}/></details>}

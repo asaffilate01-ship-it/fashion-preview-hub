@@ -27,11 +27,13 @@ test("mobile menu retains essential service pages", () => {
   }
 });
 
-test("leather assortment excludes shoes and clothing", () => {
+test("leather assortment includes proposed jackets but excludes footwear", () => {
   const catalogue = source("lib/kalethon-departments.ts");
   const leather = catalogue.split('slug: "leather"')[1]?.split('slug: "fight"')[0] ?? "";
   assert.ok(leather.includes("Leather weekender"));
-  assert.ok(!/leather (?:jacket|shoes|sneakers|boots)/i.test(leather));
+  assert.ok(leather.includes('title: "Leather jackets"'));
+  assert.ok(leather.includes("Women’s leather jacket"));
+  assert.ok(!/leather (?:shoes|sneakers|boots)/i.test(leather));
 });
 
 test("catalogue outage preserves editorial search without offering live prices or stock", async () => {

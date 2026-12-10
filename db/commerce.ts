@@ -1,4 +1,5 @@
 import type { AdminSection } from "@/lib/staff-permissions";
+import { featuredProducts } from "@/lib/featured-products";
 import { ensureCommerceSchema } from "./bootstrap";
 import type { CommerceInventoryRow, OrderPackingDetails, CommerceOrder, CommerceOverview, CommerceProduct, CommerceQuestion, StockMovement, StorefrontProduct } from "@/lib/commerce-types";
 
@@ -120,14 +121,56 @@ export async function getPublishedCatalogue(options: { seed?: boolean } = {}): P
   const { env } = await import("cloudflare:workers");
   const database = env.DB;
   if (!database) throw new Error("COMMERCE_DB_BINDING_MISSING");
-  const result = await database.prepare("SELECT p.id, p.sku, p.slug, p.name, p.category, p.product_type AS productType, p.description, p.image, p.price, p.featured, p.track_inventory AS tracked, COALESCE(SUM(i.stock_on_hand - i.stock_reserved), 0) AS available FROM commerce_products p LEFT JOIN commerce_inventory i ON i.product_id = p.id WHERE p.active = 1 GROUP BY p.id ORDER BY p.featured DESC, p.category, p.created_at").all<StorefrontProduct>();
-  return rows(result).map((product) => ({ ...product, featured: Boolean(product.featured), tracked: Boolean(product.tracked), available: Number(product.available) }));
+  const result = await database.prepare("SELECT p.id, p.sku, p.slug, p.name, p.category, p.product_type AS productType, p.description, p.image, p.price, p.featured, p.track_inventory AS tracked, COALESCE(SUM(i.stock_on_hand - i.stock_reserved), 0) AS available, (SELECT json_group_object(v.size,MAX(0,v.stock_on_hand-v.stock_reserved)) FROM commerce_inventory v WHERE v.product_id=p.id AND v.option_name='Verified size') AS sizeJson FROM commerce_products p LEFT JOIN commerce_inventory i ON i.product_id = p.id WHERE p.active = 1 GROUP BY p.id ORDER BY p.featured DESC, p.category, p.created_at").all<StorefrontProduct & {sizeJson:string}>();
+  return rows(result).map(({sizeJson,...product}) => {
+    const parsed=JSON.parse(sizeJson||"{}") as Record<string,number>;
+    return {...product,featured:Boolean(product.featured),tracked:Boolean(product.tracked),available:Number(product.available),...(Object.keys(parsed).length?{sizeAvailability:parsed}:{})};
+  });
 }
 
-export async function getCommerceProductForCheckout(reference: string) {
-  await seedCommerceCatalogue();
+export async function getCommerceProductForCheckout(reference: string, size?:string) {
   const database = await db();
-  return database.prepare("SELECT p.id, p.sku, p.name, p.image, p.price, p.track_inventory AS tracked, COALESCE(SUM(i.stock_on_hand - i.stock_reserved), 0) AS available FROM commerce_products p LEFT JOIN commerce_inventory i ON i.product_id = p.id WHERE p.active = 1 AND (p.id = ? OR p.sku = ? OR p.slug = ?) GROUP BY p.id LIMIT 1").bind(reference, reference, reference).first<{ id: string; sku: string; name: string; image: string; price: number; tracked: number; available: number }>();
+  const product=await database.prepare("SELECT p.id, p.sku, p.name, p.image, p.price, p.track_inventory AS tracked, COALESCE(SUM(i.stock_on_hand - i.stock_reserved), 0) AS available FROM commerce_products p LEFT JOIN commerce_inventory i ON i.product_id = p.id WHERE p.active = 1 AND (p.id = ? OR p.sku = ? OR p.slug = ?) GROUP BY p.id LIMIT 1").bind(reference, reference, reference).first<{id:string;sku:string;name:string;image:string;price:number;tracked:number;available:number}>();
+  if(!product)return null;
+  const variants=rows(await database.prepare("SELECT sku,size,stock_on_hand-stock_reserved AS available FROM commerce_inventory WHERE product_id=? AND option_name='Verified size'").bind(product.id).all<{sku:string;size:string;available:number}>());
+  if(!variants.length)return {...product,inventorySku:undefined as string|undefined};
+  const variant=variants.find(row=>row.size===size);
+  if(!variant||!product.tracked)return null;
+  return {...product,available:variant.available,inventorySku:variant.sku};
+}
+
+/** Explicit maintenance-only conversion. Never invent counts or discard history. */
+export async function convertCommerceSizeStock(input:unknown, actor:string) {
+  if(process.env.KALETHON_SIZE_CONVERSION_ENABLED!=="true"||process.env.CHECKOUT_ENABLED?.trim().toLowerCase()!=="false")throw Error("Size conversion is disabled until maintenance is enabled and checkout is explicitly paused.");
+  if(!input||typeof input!=="object"||Array.isArray(input))throw Error("Invalid stock plan.");
+  const plan=input as {sku?:unknown;expected?:unknown;counts?:unknown;confirmed?:unknown};
+  const design=featuredProducts.find(p=>p.sku===plan.sku);
+  if(!design||plan.confirmed!==true||!Number.isSafeInteger(plan.expected)||Number(plan.expected)<0||!plan.counts||typeof plan.counts!=="object"||Array.isArray(plan.counts))throw Error("Select a known design and confirm physical stock and settled sessions.");
+  const counts=plan.counts as Record<string,unknown>;
+  if(Object.keys(counts).length!==design.sizes.length||design.sizes.some(size=>!Object.hasOwn(counts,size)||!Number.isSafeInteger(counts[size])||Number(counts[size])<0||Number(counts[size])>1000000)||design.sizes.reduce((sum,size)=>sum+Number(counts[size]),0)!==plan.expected)throw Error("Every approved size requires a physical count and totals must match pooled stock.");
+  const database=await db();
+  const pool=await database.prepare("SELECT i.id,i.product_id AS productId FROM commerce_inventory i JOIN commerce_products p ON p.id=i.product_id WHERE p.sku=? AND i.sku=p.sku AND i.size='All sizes' AND p.track_inventory=1").bind(design.sku).first<{id:string;productId:string}>();
+  if(!pool)throw Error("A tracked pooled inventory record is required.");
+  const now=new Date().toISOString();
+  const audit=crypto.randomUUID();
+  const statements:D1PreparedStatement[]=[];
+  for(const [index,size] of design.sizes.entries()){
+    const id=crypto.randomUUID();
+    const sku=design.sku+"--"+size.replace(/ /g,"-");
+    const quantity=Number(counts[size]);
+    // A null product_id aborts the entire D1 batch if the pool has changed.
+    if(index===0)statements.push(database.prepare(`INSERT INTO commerce_inventory (id,product_id,sku,option_name,size,colour,stock_on_hand,stock_reserved,reorder_point,updated_at)
+      VALUES (?,(SELECT i.product_id FROM commerce_inventory i JOIN commerce_products p ON p.id=i.product_id WHERE i.id=? AND p.sku=? AND p.track_inventory=1 AND i.sku=p.sku AND i.size='All sizes' AND i.stock_on_hand=? AND i.stock_reserved=0
+      AND (SELECT COUNT(*) FROM commerce_inventory WHERE product_id=i.product_id)=1
+      AND NOT EXISTS (SELECT 1 FROM commerce_checkout_requests WHERE sku=p.sku)
+      AND NOT EXISTS (SELECT 1 FROM commerce_checkout_allocations WHERE inventory_id=i.id)),?,'Verified size',?,?,?,0,4,?)`).bind(id,pool.id,design.sku,Number(plan.expected),sku,size,design.colour,quantity,now));
+    else statements.push(database.prepare("INSERT INTO commerce_inventory (id,product_id,sku,option_name,size,colour,stock_on_hand,stock_reserved,reorder_point,updated_at) VALUES (?,?,?,'Verified size',?,?,?,0,4,?)").bind(id,pool.productId,sku,size,design.colour,quantity,now));
+    if(quantity>0)statements.push(database.prepare("INSERT INTO commerce_inventory_movements (id,inventory_id,movement_type,quantity,reference,note,created_at) VALUES (?,?,'size_conversion',?,?,?,?)").bind(crypto.randomUUID(),id,quantity,audit,"Counted allocation by "+actor,now));
+  }
+  statements.push(database.prepare("UPDATE commerce_inventory SET stock_on_hand=0,updated_at=? WHERE id=?").bind(now,pool.id));
+  if(Number(plan.expected)>0)statements.push(database.prepare("INSERT INTO commerce_inventory_movements (id,inventory_id,movement_type,quantity,reference,note,created_at) VALUES (?,?,'size_conversion',?,?,?,?)").bind(crypto.randomUUID(),pool.id,-Number(plan.expected),audit,"Pooled transfer by "+actor,now));
+  try{await database.batch(statements);}catch{throw Error("Conversion blocked: stock, reservations or existing size records changed. Refresh and reconcile.");}
+  return {sku:design.sku};
 }
 
 export async function saveCommerceProduct(input: Partial<CommerceProduct>) {
@@ -138,7 +181,8 @@ export async function saveCommerceProduct(input: Partial<CommerceProduct>) {
   const name = String(input.name ?? "").trim();
   const slug = String(input.slug ?? name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")).trim();
   if (!sku || !name || !slug || !Number.isInteger(input.price) || Number(input.price) < 0) throw new Error("Product name, SKU, slug and price are required.");
-  await database.prepare("INSERT INTO commerce_products (id, sku, slug, name, category, product_type, description, image, price, compare_at_price, cost, active, featured, track_inventory, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET sku=excluded.sku, slug=excluded.slug, name=excluded.name, category=excluded.category, product_type=excluded.product_type, description=excluded.description, image=excluded.image, price=excluded.price, compare_at_price=excluded.compare_at_price, cost=excluded.cost, active=excluded.active, featured=excluded.featured, track_inventory=excluded.track_inventory, updated_at=excluded.updated_at").bind(id, sku, slug, name, input.category || "Other", input.productType || "Garment", input.description || "", input.image || "/catalog/court-polo-k.webp", Number(input.price), input.compareAtPrice ?? null, Number(input.cost ?? 0), input.active === false ? 0 : 1, input.featured ? 1 : 0, input.trackInventory === false ? 0 : 1, input.createdAt || now, now).run();
+  const saved=await database.prepare("INSERT INTO commerce_products (id, sku, slug, name, category, product_type, description, image, price, compare_at_price, cost, active, featured, track_inventory, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET sku=excluded.sku, slug=excluded.slug, name=excluded.name, category=excluded.category, product_type=excluded.product_type, description=excluded.description, image=excluded.image, price=excluded.price, compare_at_price=excluded.compare_at_price, cost=excluded.cost, active=excluded.active, featured=excluded.featured, track_inventory=excluded.track_inventory, updated_at=excluded.updated_at WHERE NOT EXISTS (SELECT 1 FROM commerce_inventory WHERE product_id=commerce_products.id AND option_name='Verified size') OR (commerce_products.sku=excluded.sku AND excluded.track_inventory=1)").bind(id, sku, slug, name, input.category || "Other", input.productType || "Garment", input.description || "", input.image || "/catalog/court-polo-k.webp", Number(input.price), input.compareAtPrice ?? null, Number(input.cost ?? 0), input.active === false ? 0 : 1, input.featured ? 1 : 0, input.trackInventory === false ? 0 : 1, input.createdAt || now, now).run();
+  if(!saved.meta?.changes)throw Error("A size-tracked design cannot change SKU or disable stock tracking.");
   await database.prepare("INSERT OR IGNORE INTO commerce_inventory (id, product_id, sku, option_name, size, colour, stock_on_hand, stock_reserved, reorder_point, updated_at) VALUES (?, ?, ?, 'Core run', 'All sizes', 'Standard', 0, 0, 4, ?)").bind(`inv-${id}`, id, sku, now).run();
   return id;
 }
@@ -158,6 +202,7 @@ export async function adjustCommerceInventory(inventoryId: string, quantity: num
       INSERT INTO commerce_inventory_movements (id, inventory_id, movement_type, quantity, note, created_at)
       SELECT ?, id, 'manual', ?, ?, ? FROM commerce_inventory
       WHERE id = ? AND (? > 0 OR stock_on_hand + ? >= stock_reserved)
+        AND (option_name='Verified size' OR NOT EXISTS (SELECT 1 FROM commerce_inventory v WHERE v.product_id=commerce_inventory.product_id AND v.option_name='Verified size'))
     `).bind(movementId, quantity, note.slice(0, 300), now, inventoryId, quantity, quantity),
     database.prepare(`
       UPDATE commerce_inventory SET stock_on_hand = stock_on_hand + ?, updated_at = ?
@@ -221,18 +266,21 @@ export async function claimOverdueCheckoutSessions() {
   return [...new Set(rows(result).map(({ id }) => id))];
 }
 
-export async function reserveCheckoutStock(sessionId: string, expiresAt: number, lines: { sku: string; quantity: number; price: number }[]) {
+export async function reserveCheckoutStock(sessionId: string, expiresAt: number, lines: { sku: string; quantity: number; price: number; inventorySku?:string }[]) {
   if (!lines.length) return;
   const database = await db();
   const statements: D1PreparedStatement[] = [];
-  for (const { sku, quantity, price } of lines) {
+  for (const { sku, quantity, price, inventorySku } of lines) {
+    const stockKey=inventorySku?"variant:"+inventorySku:sku;
+    const scope=inventorySku?"i.option_name='Verified size' AND i.sku=?":"i.option_name<>'Verified size' AND NOT EXISTS (SELECT 1 FROM commerce_inventory v WHERE v.product_id=i.product_id AND v.option_name='Verified size')";
+    const scopeArgs=inventorySku?[inventorySku]:[];
     // A failed named constraint rolls back the entire D1 batch, including earlier SKUs.
     statements.push(database.prepare(`
       INSERT INTO commerce_checkout_requests (session_id, sku, expires_at, quantity)
       SELECT ?, ?, ?, CASE WHEN COALESCE(SUM(MAX(0, i.stock_on_hand - i.stock_reserved)), 0) >= ? THEN ? ELSE 0 END
       FROM commerce_inventory i JOIN commerce_products p ON p.id = i.product_id
-      WHERE p.sku = ? AND p.active = 1 AND p.track_inventory = 1 AND p.price = ?
-    `).bind(sessionId, sku, expiresAt, quantity, quantity, sku, price));
+      WHERE p.sku = ? AND p.active = 1 AND p.track_inventory = 1 AND p.price = ? AND ${scope}
+    `).bind(sessionId, stockKey, expiresAt, quantity, quantity, sku, price,...scopeArgs));
     statements.push(database.prepare(`
       WITH stock AS (
         SELECT i.id, i.stock_on_hand - i.stock_reserved AS available,
@@ -240,11 +288,11 @@ export async function reserveCheckoutStock(sessionId: string, expiresAt: number,
             ORDER BY i.id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
           ), 0) AS prior
         FROM commerce_inventory i JOIN commerce_products p ON p.id = i.product_id
-        WHERE p.sku = ? AND i.stock_on_hand > i.stock_reserved
+        WHERE p.sku = ? AND i.stock_on_hand > i.stock_reserved AND ${scope}
       )
       INSERT INTO commerce_checkout_allocations (session_id, inventory_id, quantity)
       SELECT ?, id, MIN(available, ? - prior) FROM stock WHERE prior < ?
-    `).bind(sku, sessionId, quantity, quantity));
+    `).bind(sku,...scopeArgs,sessionId,quantity,quantity));
   }
   statements.push(database.prepare(`
     UPDATE commerce_inventory SET stock_reserved = stock_reserved + a.quantity, updated_at = ?
@@ -339,11 +387,23 @@ export async function recordPaidStripeOrder(eventId: string, eventType: string, 
     const unitAmount = Number(item.price?.unit_amount ?? Math.round(total / Math.max(1, quantity)));
     const metadata = item.price?.product?.metadata ?? {};
     const sku = metadata.sku ?? "";
+    const inventorySku=metadata.inventory_sku||undefined;
+    const stockKey=inventorySku?"variant:"+inventorySku:sku;
     const product = sku ? await database.prepare("SELECT id, track_inventory AS tracked FROM commerce_products WHERE sku = ?").bind(sku).first<{ id: string; tracked: number }>() : null;
     const itemId = crypto.randomUUID();
-    statements.push(database.prepare("INSERT INTO commerce_order_items (id, order_id, product_id, sku, name, quantity, unit_amount, total_amount, specification) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(itemId, orderId, product?.id ?? null, sku, item.price?.product?.name ?? item.description ?? "KALËTHON garment", quantity, unitAmount, total, metadata.specification ?? ""));
-    if (product?.tracked) {
-      // The catalogue sells pooled stock. Allocate each paid unit once across available rows.
+    statements.push(database.prepare("INSERT INTO commerce_order_items (id, order_id, product_id, sku, name, quantity, unit_amount, total_amount, specification) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(itemId, orderId, product?.id ?? null, inventorySku??sku, item.price?.product?.name ?? item.description ?? "KALËTHON garment", quantity, unitAmount, total, metadata.specification ?? ""));
+    if(product?.tracked&&inventorySku){
+      // Late paid sessions never substitute another size. Missing stock is audited.
+      statements.push(database.prepare(`INSERT INTO commerce_inventory_movements (id,inventory_id,movement_type,quantity,reference,note,created_at)
+        SELECT ?,id,'sale',-?, ?, (SELECT order_number FROM commerce_orders WHERE id=?),? FROM commerce_inventory
+        WHERE product_id=? AND sku=? AND option_name='Verified size' AND stock_on_hand-stock_reserved>=?
+        AND NOT EXISTS (SELECT 1 FROM commerce_checkout_requests WHERE session_id=? AND sku=?)`).bind(itemId,quantity,itemId,orderId,now,product.id,inventorySku,quantity,session.id,stockKey),
+        database.prepare("UPDATE commerce_inventory SET stock_on_hand=stock_on_hand-?,updated_at=? WHERE id=(SELECT inventory_id FROM commerce_inventory_movements WHERE id=?)").bind(quantity,now,itemId),
+        database.prepare(`INSERT INTO commerce_order_changes (id,order_id,field,previous,value,actor,created_at)
+        SELECT ?,?,'inventory','paid','Size stock requires manual reconciliation','system',?
+        WHERE NOT EXISTS (SELECT 1 FROM commerce_inventory_movements WHERE id=?) AND NOT EXISTS (SELECT 1 FROM commerce_checkout_requests WHERE session_id=? AND sku=?)`).bind(crypto.randomUUID(),orderId,now,itemId,session.id,stockKey));
+    } else if (product?.tracked) {
+      // Legacy payments may only consume pooled inventory; never substitute converted sizes.
       statements.push(
         database.prepare(`
           WITH stock AS (
@@ -351,7 +411,7 @@ export async function recordPaidStripeOrder(eventId: string, eventType: string, 
               COALESCE(SUM(stock_on_hand - stock_reserved) OVER (
                 ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
               ), 0) AS prior
-            FROM commerce_inventory WHERE product_id = ? AND stock_on_hand > stock_reserved
+            FROM commerce_inventory WHERE product_id = ? AND stock_on_hand > stock_reserved AND option_name<>'Verified size' AND NOT EXISTS (SELECT 1 FROM commerce_inventory v WHERE v.product_id=commerce_inventory.product_id AND v.option_name='Verified size')
           )
           INSERT INTO commerce_inventory_movements (id, inventory_id, movement_type, quantity, reference, note, created_at)
           SELECT ? || '/' || id, id, 'sale', -MIN(available, ? - prior), ?, (SELECT order_number FROM commerce_orders WHERE id = ?), ?
@@ -366,6 +426,9 @@ export async function recordPaidStripeOrder(eventId: string, eventType: string, 
             SELECT 1 FROM commerce_inventory_movements WHERE id = ? || '/' || i.id
           )
         `).bind(itemId, now, product.id, itemId),
+        database.prepare(`INSERT INTO commerce_order_changes (id,order_id,field,previous,value,actor,created_at)
+        SELECT ?,?,'inventory','paid','Legacy pooled stock requires manual reconciliation','system',?
+        WHERE EXISTS (SELECT 1 FROM commerce_inventory WHERE product_id=? AND option_name='Verified size') AND NOT EXISTS (SELECT 1 FROM commerce_checkout_requests WHERE session_id=? AND sku=?)`).bind(crypto.randomUUID(),orderId,now,product.id,session.id,sku),
       );
     }
   }

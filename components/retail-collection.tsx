@@ -47,6 +47,7 @@ type RetailColourway = {
   image?: string;
   signatureTone?: "ink" | "bone" | "oxblood";
   amount?: number;
+  sizeAvailability?:Record<string,number>;
   available?: number;
   tracked?: boolean;
 };
@@ -238,7 +239,7 @@ export default function RetailCollection() {
         const current = publishedById.get(product.sku) ?? product.colourways.map((option) => option.managedId ? publishedById.get(option.managedId) : undefined).find(Boolean)!;
         const colourways = product.colourways.map((option) => {
           const managed = option.managedId ? publishedById.get(option.managedId) : undefined;
-          return managed ? { ...option, image: option.image ?? managed.image, amount: managed.price, available: managed.available, tracked: managed.tracked } : option;
+          return managed ? { ...option, image: option.image ?? managed.image, amount: managed.price, available: managed.available, tracked: managed.tracked, sizeAvailability:managed.sizeAvailability } : option;
         });
         return { ...product, name: current.name.replace(/ — (Oxblood|Sage|Stone)$/u, ""), type: current.productType, note: current.description || product.note, image: current.image, amount: current.price, available: current.available, tracked: current.tracked, colourways };
       });
@@ -262,7 +263,7 @@ export default function RetailCollection() {
         available: product.available,
         tracked: product.tracked,
         colourways: [{ ...colourway("bone", "Bone", "Bone", "Bone", "Bone", product.id, product.image),
-          amount: product.price, available: product.available, tracked: product.tracked }],
+          amount: product.price, available: product.available, tracked: product.tracked, sizeAvailability:product.sizeAvailability }],
       }));
       setProducts([...merged, ...additions]);
       setCatalogueReady(true);
@@ -280,7 +281,7 @@ export default function RetailCollection() {
   const addStandardDesign = (product: RetailProduct, selected: RetailColourway) => {
     if (!catalogueReady || !selected.managedId || typeof selected.available !== "number" || typeof selected.tracked !== "boolean" || (selected.tracked && selected.available <= 0)) return;
     const size = selectedSizes[product.sku];
-    if (!bagReady || !product.sizes.includes(size)) return;
+    if (!bagReady || !product.sizes.includes(size) || (selected.sizeAvailability&&(selected.sizeAvailability[size]??0)<=0)) return;
     addItem({
       productId: product.id,
       sku: selected.managedId ?? product.sku,
@@ -376,10 +377,10 @@ export default function RetailCollection() {
               {isOpen && <div className="retail-quick-add">
                 <div><b>Choose size</b><Link href={productSizeGuide(product)}>Size guide</Link></div>
                 <div className="retail-size-scroll" role="group" aria-label={`Choose ${product.name} size`}>
-                  {product.sizes.map((size) => <button className={selectedSize === size ? "is-selected" : ""} type="button" aria-pressed={selectedSize === size} onClick={() => setSelectedSizes((current) => ({ ...current, [product.sku]: size }))} key={size}>{size}</button>)}
+                  {product.sizes.map((size) => <button className={selectedSize === size ? "is-selected" : ""} type="button" aria-pressed={selectedSize === size} disabled={Boolean(selectedColourway.sizeAvailability&&(selectedColourway.sizeAvailability[size]??0)<=0)} onClick={() => setSelectedSizes((current) => ({ ...current, [product.sku]: size }))} key={size}>{size}</button>)}
                 </div>
                 <p className="size-measurement" role="status">{sizeMeasurement(selectedSize)}</p>
-                <button className="retail-add-button" type="button" disabled={!canPurchase || !selectedSize || !bagReady} onClick={() => addStandardDesign(product, selectedColourway)}>{selectedSize ? `Add ${selectedSize} to bag · ${formatGBP(selectedAmount)}` : "Select a size to add to bag"}</button>
+                <button className="retail-add-button" type="button" disabled={!canPurchase || !selectedSize || !bagReady || Boolean(selectedColourway.sizeAvailability&&(selectedColourway.sizeAvailability[selectedSize]??0)<=0)} onClick={() => addStandardDesign(product, selectedColourway)}>{selectedSize ? `Add ${selectedSize} to bag · ${formatGBP(selectedAmount)}` : "Select a size to add to bag"}</button>
                 <small>Finished design: {selectedColourway.colour} body, {selectedColourway.collarColour} collar, {selectedColourway.cuffColour} trim, {product.finish.toLowerCase()}, regular fit and {product.branding === "K mark" ? "discreet Kinetic K chest mark" : "aligned full KALËTHON wordmark"}.</small>
               </div>}
             </article>

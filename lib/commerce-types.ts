@@ -20,6 +20,7 @@ export type CommerceProduct = {
 export type StorefrontProduct = Pick<CommerceProduct, "id" | "sku" | "slug" | "name" | "category" | "productType" | "description" | "image" | "price" | "featured"> & {
   available: number;
   tracked: boolean;
+  sizeAvailability?: Record<string,number>;
 };
 
 export type CommerceInventoryRow = {
