@@ -46,7 +46,7 @@ export default function AdminDashboard({ user, signOutPath }: { user: AdminIdent
   const [message, setMessage] = useState("");
   const [productEditor, setProductEditor] = useState<CommerceProduct | null>(null);
   const [tab, setTab] = useState<AdminSection>(user.sections[0]);
-  const [inboxFilter, setInboxFilter] = useState<"all" | "quotes">("all");
+  const [inboxFilter, setInboxFilter] = useState<"all" | "quotes" | "returns">("all");
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -167,15 +167,15 @@ export default function AdminDashboard({ user, signOutPath }: { user: AdminIdent
             </div>
             <div className="admin-question-filters" role="group" aria-label="Filter inbox">
               <button type="button" aria-pressed={inboxFilter === "all"} className={inboxFilter === "all" ? "is-selected" : ""} onClick={() => setInboxFilter("all")}>All enquiries ({data.questions.length})</button>
-              <button type="button" aria-pressed={inboxFilter === "quotes"} className={inboxFilter === "quotes" ? "is-selected" : ""} onClick={() => setInboxFilter("quotes")}>Pro quotes ({data.questions.filter((question) => question.subject.startsWith("[PRO QUOTE]")).length})</button>
+              <button type="button" aria-pressed={inboxFilter === "quotes"} className={inboxFilter === "quotes" ? "is-selected" : ""} onClick={() => setInboxFilter("quotes")}>Pro quotes ({data.questions.filter((question) => question.subject.startsWith("[PRO QUOTE]")).length})</button><button type="button" aria-pressed={inboxFilter==="returns"} className={inboxFilter==="returns"?"is-selected":""} onClick={()=>setInboxFilter("returns")}>Account returns ({data.questions.filter(q=>q.id.startsWith("account-return:")).length})</button>
             </div>
             <Table className="admin-table admin-question-table">
               <TableHeader><TableRow><TableHead>Customer</TableHead><TableHead>Enquiry</TableHead><TableHead>Priority</TableHead><TableHead>Status</TableHead><TableHead>Received</TableHead></TableRow></TableHeader>
               <TableBody>
-                {data.questions.filter((question) => inboxFilter === "all" || question.subject.startsWith("[PRO QUOTE]")).map((question) => (
+                {data.questions.filter((question) => inboxFilter === "all" || (inboxFilter==="quotes"?question.subject.startsWith("[PRO QUOTE]"):question.id.startsWith("account-return:"))).map((question) => (
                   <QuestionRow question={question} mutate={mutate} key={question.id} />
                 ))}
-                {data.questions.filter((question) => inboxFilter === "all" || question.subject.startsWith("[PRO QUOTE]")).length === 0 &&
+                {data.questions.filter((question) => inboxFilter === "all" || (inboxFilter==="quotes"?question.subject.startsWith("[PRO QUOTE]"):question.id.startsWith("account-return:"))).length === 0 &&
                   <TableRow><TableCell colSpan={5}>{inboxFilter === "quotes" ? "Quotation enquiries submitted through KALËTHON Pro appear here." : "Customer support and trade enquiries appear here."}</TableCell></TableRow>}
               </TableBody>
             </Table>

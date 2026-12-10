@@ -10,6 +10,7 @@ export async function POST(request: Request) {
   try {
     const body = await request.json() as Record<string, unknown>;
     if (body.website) return NextResponse.json({ ok: true });
+    if (/^\s*\[ACCOUNT RETURN\]/i.test(String(body.subject??""))) return NextResponse.json({message:"Use your account or select a customer service subject."},{status:400});
     await createCommerceQuestion({
       customerName: String(body.customerName ?? ""),
       customerEmail: String(body.customerEmail ?? ""),
