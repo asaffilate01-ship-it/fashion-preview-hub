@@ -30,7 +30,7 @@ test("staff measurement library stays gated; public studio concepts are enquiry-
   process.env.PRODUCTION_EMAILS="factory@example.test";process.env.FULFILMENT_EMAILS="packing@example.test";
   const denied=await call("/admin/specifications/measurements",{"oai-authenticated-user-email":"packing@example.test"});assert.ok(denied.status>=300&&denied.status<400);
   const allowed=await call("/admin/specifications/measurements?block=BR2",{"oai-authenticated-user-email":"factory@example.test"});assert.equal(allowed.status,200);
-  const html=await allowed.text();assert.match(html,/Adjustable support bra/);assert.match(html,/DRAFT/);assert.match(html,/59 graded prototype blocks/);
+  const html=await allowed.text();assert.match(html,/Adjustable support bra/);assert.match(html,/DRAFT/);assert.match(html.replace(/<!--.*?-->/g,""),/59 graded prototype blocks/);
  }finally{if(oldP===undefined)delete process.env.PRODUCTION_EMAILS;else process.env.PRODUCTION_EMAILS=oldP;if(oldF===undefined)delete process.env.FULFILMENT_EMAILS;else process.env.FULFILMENT_EMAILS=oldF;}
  const result=await call("/collections/studio");assert.equal(result.status,200);const html=await result.text();assert.match(html,/Studio sports bra/);assert.match(html,/Products are not yet available to purchase/);assert.doesNotMatch(html,/Add to bag/i);
  const search=await call("/search?q=contoured+yoga+tank");assert.equal(search.status,200);const searchHtml=await search.text();assert.match(searchHtml,/Specialist range enquiries/);assert.match(searchHtml,/Contoured yoga tank/);assert.match(searchHtml,/Concept \/ enquiry only/);
