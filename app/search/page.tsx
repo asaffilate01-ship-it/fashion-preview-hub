@@ -41,7 +41,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     department.title, department.kicker, department.description,
     ...department.categories.flatMap((category) => [category.title, ...category.products]),
   ]));
-  const resultCount = garments.length + sports.length + stories.length + departments.length;
+  const enquiries = safeQuery ? kalethonDepartments.filter(d=>["equipment","leather","fight","team-pro"].includes(d.slug)).flatMap(dept=>dept.categories.flatMap(category=>category.products.filter(product=>matches([product,category.title,dept.title])).map(product=>({department:dept.slug,category:category.title,product,title:dept.title})))) : [];
+  const resultCount = garments.length + sports.length + stories.length + departments.length + enquiries.length;
   return <main className="search-page">
     <SiteNavigation />
     <section className="search-heading"><p className="eyebrow">Find your KALËTHON</p><h1>Search fashion,<br/><em>sport and leather.</em></h1><form action="/search"><label htmlFor="site-search">What are you looking for?</label><div><input id="site-search" name="q" defaultValue={safeQuery} placeholder="Try sage hoodie, leather bags or cricket…" maxLength={100}/><button type="submit">Search</button></div></form><nav className="search-quick-links" aria-label="Suggested searches">{["Polo","Zip-up hoodie","T-shirt","Jogging bottoms","Tennis","Leather"].map(term=><Link key={term} href={`/search?q=${encodeURIComponent(term)}`}>{term}</Link>)}</nav></section>
@@ -55,6 +56,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           <strong>View piece ↗</strong>
         </Link>
       ))}</div></div>}
+      {enquiries.length > 0 && <div className="search-group"><h2>Specialist range enquiries</h2><div>{enquiries.map(item=><Link className="search-text-result" key={item.department+item.category+item.product} href={{pathname:"/pro/quote",query:{department:item.department,category:item.category,product:item.product}}}><span><b>{item.product}</b><small>{item.title} · Concept / enquiry only</small></span><strong>Request details ↗</strong></Link>)}</div></div>}
       {departments.length > 0 && <div className="search-group"><h2>Collections</h2><div>{departments.map((department) => (
         <Link className="search-text-result" href={`/collections/${department.slug}`} key={department.slug}>
           <span><b>{department.title}</b><small>{department.kicker} · {department.categories.map((category) => category.title).join(" / ")}</small></span>

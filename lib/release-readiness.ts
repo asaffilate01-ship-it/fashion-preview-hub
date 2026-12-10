@@ -2,6 +2,7 @@ import type { StorefrontProduct } from "./commerce-types";
 import { featuredProducts } from "@/lib/featured-products";
 import { stripeConnection } from "@/lib/stripe-connection";
 import { checkoutPolicy } from "@/lib/checkout-policy";
+import { deliveryPolicy } from "@/lib/delivery-policy";
 import { parseVerifiedSeller } from "@/lib/invoice-preparation";
 import { availableConciergeProviders } from "@/lib/concierge-provider";
 import { conciergeProviderLabels } from "@/lib/concierge-providers";
@@ -31,6 +32,7 @@ export async function releaseReadiness(): Promise<ReadinessCheck[]> {
   const catalogue = await getPublishedCatalogue({ seed: false }).catch(() => null);
   const stripe = stripeConnection();
   const policy = checkoutPolicy(process.env);
+  const delivery=deliveryPolicy(process.env);
   const direct = process.env.STRIPE_SECRET_KEY;
   const directMode = direct?.match(/^(?:sk|rk)_(test|live)_/)?.[1];
   const stripeMode = directMode ?? (process.env.PAYMENTS_ENVIRONMENT === "sandbox" ? "sandbox" : "live connector");
@@ -45,6 +47,7 @@ export async function releaseReadiness(): Promise<ReadinessCheck[]> {
     ...catalogueReadiness(catalogue),
     { name: "New order control", state: policy.enabled ? "manual" : "blocked", detail: policy.enabled ? "New checkout requests are not explicitly paused; Stripe, signing secret and valid catalogue checks still apply. Complete end-to-end verification." : "CHECKOUT_ENABLED explicitly pauses new checkout. Existing payment reconciliation remains available." },
     { name: "Stripe checkout", state: stripe ? (stripeMode === "test" || stripeMode === "sandbox" ? "attention" : "configured") : "blocked", detail: stripe ? "Connection settings detected (" + stripeMode + "). Provider credentials and payment flow have not been tested." : "No supported Stripe connection settings detected." },
+    { name: "Shipping and tax settings", state: delivery.mode==="managed"?"configured":delivery.mode==="blocked"?"blocked":"attention", detail: delivery.mode==="managed"?"Delivery rate mappings for "+Object.keys(delivery.rates).length+" markets and explicit tax mode detected. Verify each GBP Stripe rate, service, tax registration and amount before activation.":delivery.mode==="blocked"?"Managed delivery settings are incomplete or invalid; new checkout is blocked.":"Legacy delivery-country selection is active; no managed shipping rate map. Confirm shipping charges and tax treatment before public launch." },
     { name: "Stripe webhook", state: webhook ? "configured" : "blocked", detail: webhook ? "Signing secret present. Webhook registration, signature handling and live order reconciliation require testing." : "Signing secret not configured. Verify before taking payments." },
     { name: "Order email", state: email ? "configured" : "attention", detail: email ? "Resend and sender settings present. Delivery and sender verification remain untested." : "Resend API key or order sender missing." },
     { name: "Virtual try-on", state: tryOn ? "configured" : "optional", detail: tryOn ? "FASHN key present. No generation request was made." : "FASHN key not configured. Editorial browsing remains independent." },
