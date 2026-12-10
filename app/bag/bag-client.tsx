@@ -26,16 +26,19 @@ export default function BagClient() {
   const [catalogue, setCatalogue] = useState<StorefrontProduct[] | null>(null);
   const [catalogueError, setCatalogueError] = useState(false);
   const [ordersOpen, setOrdersOpen] = useState<boolean|null>(null);
+  const [deliveryCountries,setDeliveryCountries]=useState<{code:string;label:string}[]>([]);
+  const [deliveryCountry,setDeliveryCountry]=useState("");
   const [attempt, setAttempt] = useState(0);
   const hasItems = items.length > 0;
   const lines = reviewBag(items, catalogue ?? []);
-  const canCheckout = ordersOpen === true && Boolean(catalogue) && hasItems && lines.every((line) => !line.problem) && items.length <= 12;
+  const canCheckout = ordersOpen === true && Boolean(catalogue) && hasItems && lines.every((line) => !line.problem) && items.length <= 12 && (!deliveryCountries.length||deliveryCountries.some(country=>country.code===deliveryCountry));
   const subtotal = catalogue && lines.every((line) => line.product)
     ? lines.reduce((sum, line) => sum + line.product!.price * line.item.quantity, 0) : null;
   const refresh = () => {
     setCatalogue(null);
     setCatalogueError(false);
     setOrdersOpen(null);
+    setDeliveryCountries([]);setDeliveryCountry("");
     setTermsAccepted(false);
     setAttempt((value) => value + 1);
   };
@@ -47,7 +50,7 @@ export default function BagClient() {
       .then(async (response) => {
         if (!response.ok) throw new Error();
         const data = await response.json();
-        if (!controller.signal.aborted) setOrdersOpen(data.ordersOpen === true);
+        if (!controller.signal.aborted) {setOrdersOpen(data.ordersOpen === true);setDeliveryCountries(Array.isArray(data.deliveryCountries)?data.deliveryCountries:[]);}
       }).catch(() => { if (!controller.signal.aborted) setOrdersOpen(false); });
     fetch("/api/catalog?review=1", { signal: controller.signal, cache: "no-store" })
       .then(async (response) => {
@@ -178,7 +181,7 @@ export default function BagClient() {
       const response = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: lines.map(({ item, product }) => ({ ...item, unitAmount: product!.price })), termsAccepted, marketingConsent }),
+        body: JSON.stringify({ items: lines.map(({ item, product }) => ({ ...item, unitAmount: product!.price })), termsAccepted, marketingConsent, deliveryCountry }),
       });
       const data = await response.json();
       if (response.status === 409) refresh();
@@ -224,6 +227,7 @@ export default function BagClient() {
       {items.length > 12 && <p className="bag-error" role="alert">Checkout accepts up to 12 design and size combinations per order.</p>}
       {ordersOpen === false && <p className="bag-error" role="status">Online ordering is currently unavailable. Your pieces remain in your bag. <button type="button" className="bag-retry" onClick={refresh}>Check again</button> or <Link href="/contact">contact the team</Link>.</p>}
       {ordersOpen === null && <p role="status">Checking ordering availability…</p>}
+      {deliveryCountries.length>0&&<div style={{display:"grid",gap:8}}><label htmlFor="delivery-country">Delivery country</label><select id="delivery-country" value={deliveryCountry} onChange={event=>{setDeliveryCountry(event.target.value);setTermsAccepted(false);}} style={{minHeight:44,color:"#10110f",background:"#faf9f6",padding:8}}><option value="">Choose delivery country</option>{deliveryCountries.map(country=><option key={country.code} value={country.code}>{country.label}</option>)}</select><small>Available delivery services and applicable taxes are shown in Stripe before payment.</small></div>}
       <p>Review the final total in Stripe before paying.</p>
       <label><input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} /><span>I have checked every specification and agree to the <Link href="/legal/terms-and-conditions" target="_blank">terms</Link> and <Link href="/legal/returns-and-refunds" target="_blank">returns policy</Link>.</span></label>
       <label><input type="checkbox" checked={marketingConsent} onChange={(event) => setMarketingConsent(event.target.checked)} /><span>Send me occasional KALËTHON news. Optional.</span></label>
