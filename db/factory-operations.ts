@@ -12,6 +12,9 @@ export async function listFactoryRecords(db:D1Database,kind:Kind){
  const r=await db.prepare("SELECT s.* FROM commerce_factory_record_revisions s WHERE s.kind=? AND NOT EXISTS (SELECT 1 FROM commerce_factory_record_revisions n WHERE n.record_id=s.record_id AND n.version>s.version) ORDER BY s.created_at DESC,s.record_id LIMIT 100").bind(kind).all<Row>();
  return (r.results??[]).map(parse);
 }
+// A reported failure cannot be erased by recording another passing inspection.
+const failedLotSql="SELECT 1 FROM commerce_factory_record_revisions i JOIN commerce_factory_record_revisions c ON c.record_id=json_extract(i.details_json,'$.costingId') AND c.kind='costing' WHERE i.kind='inspection' AND json_extract(i.details_json,'$.decision')='fail' AND lower(trim(json_extract(i.details_json,'$.lot')))=lower(trim(?)) AND json_extract(c.details_json,'$.supplierId')=? LIMIT 1";
+export async function hasFailedLot(db:D1Database,supplierId:string,lot:string){return Boolean(await db.prepare(failedLotSql).bind(lot,supplierId).first());}
 // All dependency checks are revalidated in the same SQL statement as the append.
 export type Dependency={table:"factory"|"sample";id:string;version:number};
 export async function persistFactoryRecord(db:D1Database,r:FactoryRecord,expected:number,deps:Dependency[]){
@@ -24,6 +27,10 @@ export async function persistFactoryRecord(db:D1Database,r:FactoryRecord,expecte
   const key=d.table==="sample"?"sample_id":"record_id";
   conditions.push("EXISTS (SELECT 1 FROM "+table+" WHERE "+key+"=? AND version=?) AND NOT EXISTS (SELECT 1 FROM "+table+" WHERE "+key+"=? AND version>?)");
   args.push(d.id,d.version,d.id,d.version);
+ }
+ if(r.kind==="inspection"&&r.details.decision==="pass"&&["draft","submitted","reviewed"].includes(r.status)){
+  if(!r.details._supplierId)throw Error("Inspection evidence is not pinned to a supplier.");
+  conditions.push("NOT EXISTS ("+failedLotSql+")");args.push(r.details.lot,r.details._supplierId);
  }
  const sql="INSERT INTO commerce_factory_record_revisions (record_id,version,kind,status,details_json,created_by,actor,note,created_at) SELECT ?,?,?,?,?,?,?,?,? WHERE "+conditions.join(" AND ");
  const result=await db.prepare(sql).bind(...args).run();

@@ -1,7 +1,7 @@
 import {NextResponse} from "next/server";
 import {getAdminIdentity} from "@/lib/admin-auth";
-import {costingTotal,isKind,isRecordId,qualifiedSupplier,transitionRecord,validateDetails,validDate,type FactoryRecord} from "@/lib/factory-operations";
-import {ensureFactorySchema,listFactoryRecords,latestFactoryRecord,factoryHistory,persistFactoryRecord,type Dependency} from "@/db/factory-operations";
+import {costingTotal,costingPinsMatch,inspectionPinsMatch,isKind,isRecordId,qualifiedSupplier,transitionRecord,validateDetails,validDate,type FactoryRecord} from "@/lib/factory-operations";
+import {ensureFactorySchema,listFactoryRecords,latestFactoryRecord,factoryHistory,persistFactoryRecord,hasFailedLot,type Dependency} from "@/db/factory-operations";
 import {ensureSampleSchema,latestSample} from "@/db/manufacturing-samples";
 export const dynamic="force-dynamic";
 const reply=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{"Cache-Control":"private, no-store"}});
@@ -12,13 +12,26 @@ async function dependencies(db:D1Database,r:FactoryRecord,now:string):Promise<De
  const cost=r.kind==="costing"?r:await latestFactoryRecord(db,r.details.costingId);
  if(!cost||cost.kind!=="costing")throw Error("A costing record is required.");
  if(r.kind==="inspection"&&cost.status!=="reviewed")throw Error("Inspection requires a reviewed costing.");
- // Expired quotes may still be inspected: this register never releases purchases.
+ // Safety reports remain recordable even if related qualifications expire or are withdrawn.
+ if(r.kind==="inspection"&&r.details.decision==="fail"){
+  r.details={...r.details,_supplierId:cost.details.supplierId,_costingVersion:String(cost.version)};
+  return [{table:"factory",id:cost.id,version:cost.version}];
+ }
  if(r.kind==="costing"&&!validDate(cost.details.validUntil,now))throw Error("Quote has expired.");
  const supplier=await latestFactoryRecord(db,cost.details.supplierId);
  const sample=await latestSample(db,cost.details.sampleId);
  if(!supplier||!qualifiedSupplier(supplier,now))throw Error("A current qualified supplier is required.");
  if(!sample||sample.status!=="sample-approved"||!same(sample.details.supplier,supplier.details.legalName)||!same(sample.details.factory,supplier.details.factory))throw Error("An approved sample matching supplier and factory is required.");
- if(r.kind==="inspection"&&Number(r.details.received)>costingTotal(cost.details).qty)throw Error("Inspection units exceed the planned costing quantity.");
+ if(r.kind==="costing"){
+  if(r.version>1&&!costingPinsMatch(cost,supplier,sample))throw Error("Evidence revisions changed or are unpinned. Create a fresh costing draft.");
+  r.details={...r.details,_supplierVersion:String(supplier.version),_sampleVersion:String(sample.version)};
+ }else{
+  if(!costingPinsMatch(cost,supplier,sample))throw Error("Evidence revisions changed or are unpinned. Create a fresh costing draft.");
+  if(r.version>1&&!inspectionPinsMatch(r,cost))throw Error("Inspection evidence changed or is unpinned. Create a fresh inspection.");
+  if(Number(r.details.received)>costingTotal(cost.details).qty)throw Error("Inspection units exceed the planned costing quantity.");
+  if(await hasFailedLot(db,supplier.id,r.details.lot))throw Error("Lot is quarantined by a failed report. A new pass cannot clear the hold.");
+  r.details={...r.details,_supplierId:supplier.id,_costingVersion:String(cost.version)};
+ }
  return [{table:"factory",id:supplier.id,version:supplier.version},{table:"sample",id:sample.id,version:sample.version},...(r.kind==="inspection"?[{table:"factory" as const,id:cost.id,version:cost.version}]:[])];
 }
 export async function GET(request:Request){
@@ -55,11 +68,11 @@ export async function POST(request:Request){
    next=transitionRecord(current,body.action,{actor,production,reviewer,note:body.note},now);
   }
   const deps=next.status==="rejected"||next.status==="suspended"||next.status==="quarantined"?[]:await dependencies(db,next,now);
-  // Failed inspections can be submitted and quarantined while related approvals remain current.
+  // Failed reports remain recordable when a qualification is expired or suspended.
   return reply({record:await persistFactoryRecord(db,next,expected,deps)},expected?200:201);
  }catch(error){
   const msg=error instanceof Error?error.message:"";
-  const safe=/^(Enter |Invalid record details|Valid-until|Choose |Classify |Critical defects|Costing exceeds|Only |An independent|Unknown record|A costing|Inspection requires|Quote has expired|A current|An approved|Inspection units|Record or dependency)/.test(msg);
+  const safe=/^(Enter |Invalid record details|Valid-until|Choose |Classify |Critical defects|Costing exceeds|Only |An independent|Unknown record|A costing|Inspection requires|Quote has expired|A current|An approved|Inspection units|Evidence revisions|Inspection evidence|Lot is quarantined|Record or dependency)/.test(msg);
   return reply({message:safe?msg:"Factory record could not be saved. Verify database availability."},safe?409:503);
  }
 }

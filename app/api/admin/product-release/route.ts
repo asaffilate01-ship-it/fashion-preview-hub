@@ -5,7 +5,7 @@ import {manufacturingSpecs} from "@/lib/manufacturing-specs";
 import {isRecordId} from "@/lib/factory-operations";
 import {releaseChecks} from "@/lib/product-release-evidence";
 import {catalogueEvidenceProduct,releaseCatalogue} from "@/db/product-release-evidence";
-import {latestFactoryRecord} from "@/db/factory-operations";
+import {latestFactoryRecord,hasFailedLot} from "@/db/factory-operations";
 import {latestSample} from "@/db/manufacturing-samples";
 export const dynamic="force-dynamic";
 const reply=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{"Cache-Control":"private, no-store"}});
@@ -26,7 +26,8 @@ export async function GET(request:Request){
   const inspection=inspectionId?await latestFactoryRecord(env.DB,inspectionId):null;
   const supplier=costing?.kind==="costing"?await latestFactoryRecord(env.DB,costing.details.supplierId):null;
   const design=featuredProducts.find(p=>p.sku===product.sku);
-  const checks=releaseChecks({product,sample,costing,supplier,inspection,designColour:design?.colour??null,knownFamily:Boolean(sample&&manufacturingSpecs.some(s=>s.id===sample.details.family))},new Date().toISOString());
+  const lotBlocked=Boolean(inspection?.kind==="inspection"&&costing?.kind==="costing"&&await hasFailedLot(env.DB,costing.details.supplierId,inspection.details.lot));
+  const checks=releaseChecks({product,sample,costing,supplier,inspection,lotBlocked,designColour:design?.colour??null,knownFamily:Boolean(sample&&manufacturingSpecs.some(s=>s.id===sample.details.family))},new Date().toISOString());
   return reply({checks});
  }catch{return reply({message:"Evidence could not be read. Verify the catalogue and initialise the authorised sample/factory registers before checking evidence."},503);}
 }

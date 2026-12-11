@@ -61,3 +61,17 @@ export function factoryStatus(r:FactoryRecord,now:string){
  if(r.status==="quarantined")return "Quarantine recorded — no stock release";
  return r.status;
 }
+
+/** Dependency pins are server-controlled, not input fields. */
+export function costingPinsMatch(cost:FactoryRecord,supplier:FactoryRecord,sample:{id:string;version:number}){
+ return cost.details.supplierId===supplier.id&&cost.details.sampleId===sample.id&&cost.details._supplierVersion===String(supplier.version)&&cost.details._sampleVersion===String(sample.version);
+}
+export function inspectionPinsMatch(inspection:FactoryRecord,cost:FactoryRecord){
+ return inspection.details.costingId===cost.id&&inspection.details._costingVersion===String(cost.version)&&inspection.details._supplierId===cost.details.supplierId;
+}
+export function draftProcurementWorksheet(cost:FactoryRecord,supplier:FactoryRecord,sample:{id:string;version:number;status:string;details:{supplier:string;factory:string;model:string;family:string;colourway:string;revision:string;block:string;sizeSet:string;materialLot:string;evidence:Record<string,string>}},now:string){
+ const same=(a:string,b:string)=>a.trim().toLowerCase()===b.trim().toLowerCase();
+ if(cost.kind!=="costing"||cost.status!=="reviewed"||!validDate(cost.details.validUntil,now)||!qualifiedSupplier(supplier,now)||sample.status!=="sample-approved"||!same(sample.details.supplier,supplier.details.legalName)||!same(sample.details.factory,supplier.details.factory)||!costingPinsMatch(cost,supplier,sample))throw Error("Reviewed costing and current matching supplier/sample revisions required.");
+ const total=costingTotal(cost.details),money=(p:number)=>(p/100).toFixed(2)+" GBP";
+ return ["KALËTHON | INTERNAL PROCUREMENT WORKSHEET","DRAFT — NOT A PURCHASE ORDER — DO NOT SEND AS AN ORDER","Generated: "+now,"Cost record: "+cost.id+" / revision "+cost.version,"Supplier: "+supplier.details.legalName,"Factory: "+supplier.details.factory,"Country: "+supplier.details.country,"Supplier qualification revision: "+supplier.version+"; valid until "+supplier.details.validUntil,"Quote: "+cost.details.quoteRef+"; valid until "+cost.details.validUntil,"Sample: "+sample.id+" / revision "+sample.version,"Product: "+sample.details.model+" / "+sample.details.colourway,"Specification family: "+sample.details.family+" / pattern "+sample.details.revision,"Measurement block: "+sample.details.block+" / size set: "+sample.details.sizeSet,"Material lot: "+sample.details.materialLot,"Planned units: "+total.qty,"Unit estimate: "+money(Number(cost.details.unitPence)),"Tooling: "+money(Number(cost.details.toolingPence)),"Freight: "+money(Number(cost.details.freightPence)),"Other: "+money(Number(cost.details.otherPence)),"Total estimate: "+money(total.total),"Equivalent unit estimate: "+money(total.unitEquivalent),"","Evidence references (verify original documents):",...Object.entries(sample.details.evidence).map(([key,value])=>key+": "+value),"","Outstanding: approved size/colour quantity breakdown, delivery dates/address, Incoterms, tax/duties, payment and cancellation terms, QC acceptance and authorised purchaser review.","Purchaser review: _____________________","Approval / date: _____________________","No commitment, external communication, payment or stock receipt is created by this export."].join("\n")+"\n";
+}
