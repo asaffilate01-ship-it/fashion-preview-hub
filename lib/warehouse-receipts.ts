@@ -1,6 +1,6 @@
 // Physical receiving evidence, not saleable stock. Never posts commerce inventory.
 export type ReceiptInput={costingId:string;deliveryRef:string;lineRef:string;lot:string;location:string;quantity:number;reportRef:string};
-export type Receipt={id:string;supplierId:string;costingVersion:number;sampleId:string;model:string;planned:number;details:ReceiptInput;receivedBy:string;receivedAt:string;reviewedBy:string|null;reviewedAt:string|null;counted:number|null;damaged:number|null;reviewNote:string|null;totalReported:number};
+export type Receipt={id:string;supplierId:string;costingVersion:number;sampleId:string;sampleVersion:number;model:string;planned:number;details:ReceiptInput;receivedBy:string;receivedAt:string;reviewedBy:string|null;reviewedAt:string|null;counted:number|null;damaged:number|null;reviewNote:string|null;totalReported:number};
 export type CountReview={counted:number;damaged:number;note:string};
 function clean(value:unknown,max:number){
  if(typeof value!=="string"||!value.trim()||value.trim().length>max||/[\x00-\x1f]/.test(value))throw Error("Complete all required receipt fields.");
@@ -25,6 +25,6 @@ export function countReview(input:unknown):CountReview{
 }
 export function receiptState(r:Receipt){
  if(r.reviewedBy===null)return "Count review pending · held";
- if(r.counted!==r.details.quantity||Number(r.damaged)>0||r.totalReported>r.planned)return "Discrepancy recorded · held";
+ if(r.sampleVersion===0||r.counted!==r.details.quantity||Number(r.damaged)>0||r.totalReported>r.planned)return "Discrepancy recorded · held";
  return "Count confirmed · held";
 }

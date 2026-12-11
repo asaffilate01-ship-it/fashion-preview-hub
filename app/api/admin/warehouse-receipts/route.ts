@@ -3,7 +3,7 @@ import {getAdminIdentity} from "@/lib/admin-auth";
 import {receiptInput,countReview} from "@/lib/warehouse-receipts";
 import {ensureReceiptSchema,listReceipts,recordReceipt,recordCountReview} from "@/db/warehouse-receipts";
 import {ensureFactorySchema,latestFactoryRecord} from "@/db/factory-operations";
-import {ensureSampleSchema,latestSample} from "@/db/manufacturing-samples";
+import {ensureSampleSchema} from "@/db/manufacturing-samples";
 import {isRecordId,costingTotal} from "@/lib/factory-operations";
 export const dynamic="force-dynamic";
 const reply=(value:unknown,status=200)=>NextResponse.json(value,{status,headers:{"Cache-Control":"private, no-store","X-Robots-Tag":"noindex, nofollow"}});
@@ -30,10 +30,17 @@ export async function POST(request:Request){
   if(action==="receive"){
    const input=receiptInput(body.details),cost=await latestFactoryRecord(db,input.costingId);
    if(!cost||cost.kind!=="costing"||cost.status!=="reviewed")return reply({message:"Choose a reviewed costing."},409);
-   const sample=await latestSample(db,cost.details.sampleId);
-   // Physical arrivals may be reported even when a sample or supplier has been withdrawn.
-   if(!sample)return reply({message:"Linked sample record is missing. Record the arrival separately for manual investigation."},409);
-   const receipt=await recordReceipt(db,input,{supplierId:cost.details.supplierId,costingVersion:cost.version,sampleId:sample.id,model:sample.details.model,planned:costingTotal(cost.details).qty},actor,now);
+   // Preserve the historic approved sample, never relabel an arrival with a later sample's model.
+   const rawPin=cost.details._sampleVersion;
+   const sampleVersion=rawPin===undefined?0:Number(rawPin);
+   if(!Number.isSafeInteger(sampleVersion)||sampleVersion<0||(rawPin!==undefined&&(!sampleVersion||String(sampleVersion)!==rawPin)))return reply({message:"Invalid sample revision pin. Investigate the delivery separately."},409);
+   let model="Legacy unpinned sample — verify model";
+   if(sampleVersion){
+    const pinned=await db.prepare("SELECT json_extract(details_json,'$.model') AS model FROM commerce_manufacturing_sample_revisions WHERE sample_id=? AND version=? AND status='sample-approved'").bind(cost.details.sampleId,sampleVersion).first<{model:string}>();
+    if(!pinned?.model)return reply({message:"Pinned approved sample is missing. Investigate the delivery separately."},409);
+    model=pinned.model;
+   }
+   const receipt=await recordReceipt(db,input,{supplierId:cost.details.supplierId,costingVersion:cost.version,sampleId:cost.details.sampleId,sampleVersion,model,planned:costingTotal(cost.details).qty},actor,now);
    return reply({receipt},201);
   }
   if(!isRecordId(body.id))return reply({message:"Choose a receipt."},400);
