@@ -9,12 +9,13 @@ import ProductionPanel from "./production-panel";
 import PricingPanel from "./pricing-panel";
 import HandoverPanel from "./handover-panel";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
-import { AlertTriangle, Banknote, Boxes, CircleDollarSign, FileCheck2, Factory, Calculator, ClipboardCheck, LayoutDashboard, LogOut, MessageSquare, Package, Plus, RefreshCw, Save, ShoppingBag, TrendingUp } from "lucide-react";
+import { AlertTriangle, Banknote, Boxes, CircleDollarSign, FileCheck2, Factory, Calculator, ClipboardCheck, LayoutDashboard, LogOut, MessageSquare, Package, Plus, Ellipsis, RefreshCw, Save, ShoppingBag, TrendingUp } from "lucide-react";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { AdminIdentity } from "@/lib/admin-auth";
-import type { AdminSection } from "@/lib/staff-permissions";
+import {mobileAdminSections,type AdminSection} from "@/lib/staff-permissions";
+import {Sheet,SheetTrigger,SheetContent,SheetClose,SheetHeader,SheetTitle,SheetDescription} from "@/components/ui/sheet";
 import type { CommerceOrder, CommerceOverview, CommerceProduct, CommerceQuestion } from "@/lib/commerce-types";
 
 const chartConfig = { revenue: { label: "Revenue", color: "#6e1f2d" } } satisfies ChartConfig;
@@ -39,6 +40,14 @@ const navigation = {
   pricing: { label: "Trade pricing", title: "Trade pricing", icon: Calculator },
   handovers: { label: "Handovers", title: "Quote handovers", icon: ClipboardCheck },
 } satisfies Record<AdminSection, { label: string; title: string; icon: typeof Package }>;
+
+function AdminMobileDock({sections,tab,select}:{sections:readonly AdminSection[];tab:AdminSection;select:(value:AdminSection)=>void}){
+ const {primary,more}=mobileAdminSections(sections);
+ return <nav className="admin-mobile-dock" aria-label="Mobile administration navigation">
+ {primary.map(section=>{const {icon:Icon,label}=navigation[section];return <button type="button" key={section} aria-current={tab===section?"page":undefined} onClick={()=>select(section)}><Icon aria-hidden="true"/><span>{label}</span></button>;})}
+ {more.length>0&&<Sheet><SheetTrigger asChild><button type="button" aria-current={more.includes(tab)?"page":undefined} aria-label={more.includes(tab)?"More sections, current: "+navigation[tab].label:"More administration sections"}><Ellipsis aria-hidden="true"/><span>More</span></button></SheetTrigger><SheetContent side="bottom" className="admin-mobile-more"><SheetHeader><SheetTitle>More operations</SheetTitle><SheetDescription>Choose an authorised administration section.</SheetDescription></SheetHeader><nav aria-label="Additional administration sections">{more.map(section=>{const {icon:Icon,label}=navigation[section];return <SheetClose asChild key={section}><button type="button" aria-current={tab===section?"page":undefined} onClick={()=>select(section)}><Icon aria-hidden="true"/><span>{label}</span></button></SheetClose>;})}</nav></SheetContent></Sheet>}
+ </nav>;
+}
 
 export default function AdminDashboard({ user, signOutPath }: { user: AdminIdentity; signOutPath: string }) {
   const [data, setData] = useState<CommerceOverview | null>(null);
@@ -103,6 +112,7 @@ export default function AdminDashboard({ user, signOutPath }: { user: AdminIdent
       <a className="admin-signout" href={signOutPath}><LogOut />Sign out</a>
     </aside>
 
+    <AdminMobileDock sections={user.sections} tab={tab} select={section=>{if(user.sections.includes(section)){setTab(section);window.scrollTo(0,0);}}}/>
     <section className="admin-workspace">
       <header className="admin-topbar"><div><p>KALËTHON operations</p><h1>{navigation[tab].title}</h1></div><div>{user.sections.includes("overview") && <Link href="/admin/readiness" prefetch={false}>Release readiness ↗</Link>}{user.sections.includes("inventory")&&user.sections.includes("products")&&<Link href="/admin/size-activation">Activate verified size stock ↗</Link>}{user.sections.some(section=>section==="products"||section==="production"||section==="overview")&&<Link href="/admin/specifications">Manufacturing specifications ↗</Link>}<Link href="/" target="_blank" rel="noopener noreferrer">View store ↗</Link><button type="button" onClick={() => void load()} disabled={busy}><RefreshCw />Refresh</button></div></header>
       {message && <p className="admin-message" role="status">{message}</p>}

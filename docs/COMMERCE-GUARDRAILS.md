@@ -7,3 +7,7 @@ Paid orders with unknown product SKUs or insufficient pooled/verified-size stock
 Public questions reject internal reserved subjects, bound request size, hide storage errors and atomically limit each normalised email to three enquiries in ten minutes, using compatible timestamps. Commerce mutations require same-origin requests, existing staff roles and trusted gateway. Review origin settings and gateway security on production. The current runtime rate limiter is per-worker, not a global abuse guarantee.
 
 Mobile admin operational links are visible and wrap, navigation drawers scroll, desktop department disclosure dismisses on outside click/Escape, and customer account discovery remains accessible. These are responsive source changes; actual device/browser accessibility testing is still required.
+
+## Native-like mobile administration
+
+On phones up to 760px the fixed safe-area-aware dock replaces the scrolling tab strip, with up to four primary sections and a labelled More sheet for the remaining permissions (all sections shown directly if there are five or fewer). It cannot introduce a permission; the existing backend role guards remain authoritative. Desktop retains the sidebar and tablets retain their existing navigation. Confirm 320px layout, focus/escape, keyboard, safe areas and screen reader behavior on actual devices before release.

@@ -20,3 +20,10 @@ export function staffSections(email: string, configuration: Record<string, strin
   }
   return adminSections.filter((section) => sections.has(section));
 }
+
+// Mobile navigation is a view of existing permissions, not a new permission grant.
+export function mobileAdminSections(sections:readonly AdminSection[]){
+ const priority:readonly AdminSection[]=["overview","orders","inventory","products","questions","production","proofs","pricing","handovers"];
+ const allowed=priority.filter(s=>sections.includes(s));
+ return allowed.length<=5?{primary:allowed,more:[] as AdminSection[]}:{primary:allowed.slice(0,4),more:allowed.slice(4)};
+}
