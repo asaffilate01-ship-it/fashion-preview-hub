@@ -76,3 +76,9 @@
   .lookFilters,.lookPieces { grid-template-columns: minmax(0,1fr); }
   .lookFilters { padding: 16px; }
 }
+
+/* Stock-aware discovery with visible active filters and a responsive selection bar. */
+.filterCount{display:inline-block;margin-left:6px;font:600 12px/1.3 Arial,sans-serif;background:var(--paper);border:1px solid var(--stone);padding:4px 7px;vertical-align:middle}
+.appliedFilters{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.appliedFilters span{padding:5px 9px;border:1px solid var(--stone);font-size:12px;line-height:1.4;text-transform:capitalize}.appliedFilters a{min-height:44px;display:inline-flex;align-items:center;padding:0 5px;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+@media(min-width:981px){.filterPanel{position:sticky;top:100px;max-height:calc(100dvh - 112px);overflow:auto;overscroll-behavior:contain}}
+@media(max-width:560px){.quickLinks a{min-height:44px}.filters .primary,.filters .reset{grid-column:1/-1}.pieceActions a{min-height:44px}.compareBar{gap:8px}}

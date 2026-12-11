@@ -123,7 +123,7 @@ export default async function DepartmentPage({ params }: { params: Promise<{ slu
               <p className={styles.sectionKicker}>KALËTHON / Existing designs</p>
               <h2 id="featured-heading">Discover the <em>pieces.</em></h2>
             </div>
-            <p>Every design below links to its own details page. Current prices and purchase availability are checked against the live catalogue.</p>
+            <div><p>Every design below links to its own details page. Current prices and purchase availability are checked against the live catalogue.</p><Link className={styles.refineLink} href={"/stylist?department="+encodeURIComponent(slug)}>Filter by size, colour and stock ↗</Link></div>
           </div>
           <div className={styles.featuredGrid}>
             {existingPieces.map((piece) => (
@@ -146,7 +146,7 @@ export default async function DepartmentPage({ params }: { params: Promise<{ slu
         <p className={styles.sectionKicker}>The KALËTHON standard</p>
         <h2>{upcoming ? "Interested in the collection?" : "Explore the entire world of KALËTHON."}</h2>
         <p>{upcoming
-          ? "For bespoke products, clubs and professional enquiries, send a structured quotation request. Unapproved equipment and proposed leather products are not offered for checkout. Equipment specifications, samples, applicable testing and lead times must be confirmed before any order."
+          ? "For bespoke products, clubs and professional enquiries, send a structured quotation request. Proposed products are not offered for checkout. Specifications, physical samples, applicable testing and lead times must be confirmed before any order."
           : "Explore refined essentials, performance collections and selected new developments, all under one brand."}</p>
         <Link href={upcoming ? { pathname: "/pro/quote", query: { department: slug } } : "/#pieces"}>
           {upcoming ? "Discuss your requirements" : "View the current shop"} <span aria-hidden="true">↗</span>

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { stylePieces, filterStylePieces, comparisonSlugs, parseBudget } from "../lib/style-discovery.ts";
+import { stylePieces, filterStylePieces, comparisonSlugs, parseBudget, sizeStockState, verifiedSizeStock, sizeStockSnapshot } from "../lib/style-discovery.ts";
 
 const design = (slug, sku, productId, title, colour, sizes, departments) => ({ slug, sku, productId, title, colour, sizes, departments, category:"Polos", material:"Cotton piqué", description:"Technical cotton" });
 const designs = [
@@ -9,7 +9,7 @@ const designs = [
   design("hoodie", "H1", "poise-hoodie", "Hoodie", "Sage", ["XL"], ["men"]),
 ];
 const row = (sku, price, tracked, available) => ({ sku, price, tracked, available });
-const catalogue = [row("G1",8500,true,2),row("T1",7500,true,0),row("H1",12500,false,0)];
+const catalogue = [{...row("G1",8500,true,2),sizeAvailability:{M:2,L:0}},row("T1",7500,true,0),row("H1",12500,false,0)];
 const slugs = (items) => items.map(({design}) => design.slug);
 
 test("style filters intersect rather than silently broaden the request", () => {
@@ -65,4 +65,21 @@ test("rendered Style Studio and comparison fail safely without live catalogue", 
   const compareHtml = await comparison.text();
   assert.match(compareHtml,/Product comparison/);
   assert.match(compareHtml,/Stock not verified/);
+});
+
+test("confirmed size filters exclude pooled, missing, sold-out and inconsistent rows",()=>{
+ const good={...row("G1",8500,true,2),sizeAvailability:{M:2,L:0}};
+ const piece=stylePieces(designs,[good])[0];
+ assert.deepEqual(sizeStockSnapshot(piece),{M:"available",L:"sold_out"});
+ assert.equal(sizeStockState(piece,"m"),"available");
+ assert.equal(sizeStockState(piece,"XL"),"not_offered");
+ assert.deepEqual(filterStylePieces([piece],{size:"L",inStockOnly:true}),[]);
+ assert.equal(filterStylePieces([piece],{size:"M",inStockOnly:true}).length,1);
+ assert.equal(filterStylePieces([piece],{size:"L"}).length,1);
+ for(const bad of [row("G1",8500,true,2),{...good,sizeAvailability:{M:2}},{...good,sizeAvailability:{M:2,L:0,XL:0}},{...good,sizeAvailability:{M:3,L:0}},{...good,sizeAvailability:{M:1.5,L:.5}},{...good,tracked:false},{...good,available:-1}]){
+  assert.equal(verifiedSizeStock(designs[0],bad),undefined);
+  const p=stylePieces(designs,[bad])[0];assert.equal(sizeStockState(p,"M"),"unverified");
+  assert.deepEqual(filterStylePieces([p],{size:"M",inStockOnly:true}),[]);
+ }
+ assert.equal(filterStylePieces(stylePieces(designs,[row("G1",8500,true,2)]),{inStockOnly:true}).length,1);
 });

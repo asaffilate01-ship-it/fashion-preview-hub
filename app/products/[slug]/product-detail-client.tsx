@@ -14,12 +14,12 @@ import { formatGBP } from "@/lib/store";
 
 type Availability = { state: "loading" | "ready" | "soldOut" | "unavailable"; product?: StorefrontProduct };
 
-export default function ProductDetailClient({ product }: { product: FeaturedProduct }) {
+export default function ProductDetailClient({ product, initialSize="" }: { product: FeaturedProduct;initialSize?:string }) {
   const { addItem, ready: bagReady } = useBag();
   const colourways = getFeaturedColourways(product);
   const fitGroup = fitGroupForSizes(product.sizes);
   const [availability, setAvailability] = useState<Availability>({ state: "loading" });
-  const [size, setSize] = useState("");
+  const [size, setSize] = useState(product.sizes.includes(initialSize)?initialSize:"");
   const [feedback, setFeedback] = useState("");
   useEffect(() => {
     const controller = new AbortController();
@@ -108,7 +108,7 @@ export default function ProductDetailClient({ product }: { product: FeaturedProd
               {availability.state === "loading" ? "Checking availability…" : availability.state === "soldOut" ? "Out of stock" : !available ? "Currently unavailable" : !size ? "Select a size" : "Add to bag"}
             </button>
             <SavePiece slug={product.slug} />
-            <p role="status" aria-live="polite" style={{ minHeight: 25, marginTop: 12, fontSize: 13 }}>{feedback || (availability.state === "unavailable" ? "Ordering is unavailable until current catalogue and stock details are confirmed." : "")}</p>
+            <p role="status" aria-live="polite" style={{ minHeight: 25, marginTop: 12, fontSize: 13 }}>{feedback || (availability.state === "unavailable" ? "Ordering is unavailable until current catalogue and stock details are confirmed." : size&&managed?.sizeAvailability&&(managed.sizeAvailability[size]??0)<=0 ? "Selected size is unavailable. Choose another size or enquire with client services." : "")}</p>
             {available && <p className={styles.stockNote}>{managed?.sizeAvailability?"Stock is checked for your selected size.":"Available stock is checked by product; individual size availability is not yet guaranteed."}</p>}
             {feedback && <Link href="/bag" style={{ display: "inline-block", marginTop: 6, color: "inherit", textDecoration: "underline" }}>View bag ↗</Link>}
           </div>

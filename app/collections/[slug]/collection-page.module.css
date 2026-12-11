@@ -355,3 +355,8 @@
   .designerFeature { margin: 20px 16px 40px; display: block; padding: 26px 23px; }
   .designerFeatureLink { margin-top: 22px; white-space: normal; }
 }
+
+.refineLink{display:inline-flex;align-items:center;min-height:44px;color:var(--ink);text-decoration:underline;text-underline-offset:4px;font-size:14px;margin-top:8px}
+.featuredHeader>div:last-child{max-width:440px;color:#555d54;font-size:15px;line-height:1.7}
+.categoryNav a,.categoryLink,.detailsLink,.catalogueEnquiry{min-height:44px;align-items:center}
+@media(max-width:560px){.categoryNav a{min-width:0;flex:1 1 140px;justify-content:space-between}.featuredHeader>div:last-child{max-width:100%}}

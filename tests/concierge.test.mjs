@@ -55,6 +55,9 @@ test("reviewed brief enforces budget, stock, collection and joint matching for l
   const catalogue=featuredProducts.map(p=>({sku:p.sku,price:7000,tracked:true,available:1}));
   const live=stylePieces(featuredProducts,catalogue);
   const good=discoverConcierge(live,{...emptyBrief,mode:"looks",occasion:"court",colour:"Bone",size:"M",query:"polo",maxPricePence:14000});
+  assert.equal(discoverConcierge(live,{...emptyBrief,mode:"looks",occasion:"court",colour:"Bone",size:"M",query:"polo",inStockOnly:true}).total,0);
+  const verified=stylePieces(featuredProducts,catalogue.map(p=>p.sku==="KAL-POLO-BONE"?{...p,sizeAvailability:Object.fromEntries(featuredProducts.find(d=>d.sku===p.sku).sizes.map(s=>[s,s==="M"?1:0]))}:p));
+  assert.ok(discoverConcierge(verified,{...emptyBrief,mode:"looks",occasion:"court",colour:"Bone",size:"M",query:"polo",inStockOnly:true}).total>0);
   assert.ok(good.total>0);
   assert.ok(good.looks.every(l=>l.total<=14000));
   assert.equal(discoverConcierge(live,{...emptyBrief,mode:"looks",occasion:"court",colour:"Navy",size:"M",query:"polo"}).total,0);

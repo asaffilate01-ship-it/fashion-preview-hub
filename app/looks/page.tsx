@@ -3,6 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import SiteNavigation from "@/components/site-navigation";
 import { SavePiece } from "@/components/saved-edit";
+import SizeStockSummary from "@/components/size-stock-summary";
 import { featuredProducts, productSizeGuide } from "@/lib/featured-products";
 import { getPublishedCatalogue } from "@/db/commerce";
 import { formatGBP } from "@/lib/store";
@@ -38,15 +39,15 @@ export default async function LooksPage({ searchParams }: { searchParams: Promis
     <p className={styles.note} role="status">{looks.length} {looks.length === 1 ? "look" : "looks"} · product-level stock only; delivery charges excluded.</p>
     {looks.length === 0 ? <div className={styles.empty}><h2>No coordinated looks match.</h2><p>Try another occasion or return to the individual catalogue.</p><Link href="/looks">Reset filters ↗</Link><Link href="/stylist">Browse pieces ↗</Link></div> :
       <div className={styles.lookList}>{looks.map(({definition,pieces,total,allInStock}) => <section key={definition.id} className={styles.look} aria-label={definition.title}>
-        <div className={styles.lookIntro}><p className={styles.eyebrow}>{labels[definition.occasion]}</p><h2>{definition.title}</h2><p>{definition.note}</p><strong>{total === null ? "Combined price not verified" : `Combined garment price: ${formatGBP(total)}`}</strong><p className={styles.note}>{allInStock ? "Each product has tracked stock. Individual size stock is not verified." : "Review availability for each piece."}</p>
+        <div className={styles.lookIntro}><p className={styles.eyebrow}>{labels[definition.occasion]}</p><h2>{definition.title}</h2><p>{definition.note}</p><strong>{total === null ? "Combined price not verified" : `Combined garment price: ${formatGBP(total)}`}</strong><p className={styles.note}>{allInStock ? "Each product has tracked stock. Review individual size availability below and confirm every size separately." : "Review availability for each piece."}</p>
         <Link className={styles.secondary} href={`/compare?${new URLSearchParams(pieces.map(({design}) => ["piece",design.slug])).toString()}`}>Compare pieces ↗</Link></div>
-        <div className={styles.lookPieces}>{pieces.map(({design,price,availability}) => <article className={styles.piece} key={design.slug}>
+        <div className={styles.lookPieces}>{pieces.map(piece => {const {design,price,availability}=piece;return <article className={styles.piece} key={design.slug}>
           <Link className={styles.photo} href={`/products/${design.slug}`}><Image src={design.image} alt={`KALËTHON ${design.title}`} fill sizes="(max-width:560px) 100vw, (max-width:980px) 50vw, 30vw" unoptimized/></Link>
           <p className={styles.eyebrow}>{design.colour} / {design.category}</p><h3><Link href={`/products/${design.slug}`}>{design.title}</Link></h3><p>{design.material}</p>
-          <p className={styles.price}>{price === null ? "Price not verified" : formatGBP(price)}</p><p className={styles.note}>{availabilityLabels[availability]}</p>
+          <p className={styles.price}>{price === null ? "Price not verified" : formatGBP(price)}</p><p className={styles.note}>{availabilityLabels[availability]}</p><SizeStockSummary piece={piece}/>
           <Link className={styles.secondary} href={productSizeGuide(design)}>Size guide ↗</Link><SavePiece slug={design.slug}/>
           <Link className={styles.primary} href={`/products/${design.slug}`}>Choose piece ↗</Link>
-        </article>)}</div>
+        </article>;})}</div>
       </section>)}</div>}
   </div></main>;
 }
