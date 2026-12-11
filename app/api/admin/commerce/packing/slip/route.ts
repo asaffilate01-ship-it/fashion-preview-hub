@@ -48,6 +48,7 @@ export async function GET(request: Request) {
   try {
     const details = await getOrderPackingDetails(id, false);
     if (!details) return new Response("Order not found.", { status: 404, headers });
+    if(details.inventoryHoldRevision)return new Response("Inventory reconciliation required. Do not pack or dispatch this order.",{status:409,headers});
     return new Response(slip(details, nonce), { headers: { ...headers, "Content-Type": "text/html; charset=utf-8" } });
   } catch {
     return new Response("Packing details could not be loaded. Refresh to try again.", { status: 503, headers });

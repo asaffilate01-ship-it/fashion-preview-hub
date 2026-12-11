@@ -1666,3 +1666,7 @@ footer { padding: 70px 4vw 24px; background: var(--ink); color: #fff; }
 .department-menu a{display:flex;align-items:center;min-height:32px;font-size:13px;line-height:1.4}
 .department-menu a:hover{text-decoration:underline;text-underline-offset:4px}
 @media(max-width:1280px){.department-menu{display:none}}
+
+/* Operational links must remain accessible on mobile, not hidden in the compact header. */
+.admin-topbar{flex-wrap:wrap;padding:16px 0;gap:12px}.admin-topbar>div:last-child{flex-wrap:wrap;max-width:100%}.admin-topbar a,.admin-topbar button{min-height:44px}.admin-editor-notice,.admin-hold-panel{padding:12px;background:#f2eee7;border-left:3px solid #6e1f2d;font-size:13px;line-height:1.55;overflow-wrap:anywhere}.admin-inventory-hold{color:#6e1f2d!important;font-weight:700}.admin-hold-panel{display:grid;gap:8px;margin-bottom:16px}.admin-editor-notice{grid-column:1/-1}.admin-product-editor input[readonly]{background:#eeeae3}.mobile-navigation-sheet{overflow-y:auto;overscroll-behavior:contain;max-height:100dvh}.mobile-navigation-sheet nav a{min-height:44px}.department-menu a{min-height:40px}.admin-page :is(a,button,input,select,textarea):focus-visible{outline:2px solid #6e1f2d;outline-offset:3px}
+@media(max-width:900px){.admin-topbar{min-height:0;align-items:flex-start}.admin-topbar>div:last-child{width:100%;gap:6px}.admin-topbar a{display:inline-flex;min-height:44px;font-size:10px;flex:1 1 auto;text-align:center}.admin-topbar button{width:auto;padding:0 12px;font-size:10px;min-height:44px}.admin-topbar h1{font-size:clamp(23px,5vw,29px)}}

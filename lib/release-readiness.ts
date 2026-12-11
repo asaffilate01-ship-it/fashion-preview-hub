@@ -25,7 +25,7 @@ export function catalogueReadiness(products: StorefrontProduct[] | null): Readin
   return [
     { name: "Published catalogue", state: !products.length || invalid ? "attention" : "verified-read", detail: products.length + " published product records; " + invalid + " invalid price or stock values. No data was seeded or modified." },
     { name: "Design coverage", state: missing ? "attention" : "verified-read", detail: (featuredProducts.length - missing) + " of " + featuredProducts.length + " featured design SKUs are published. Archived or intentionally unpublished designs may be absent." },
-    { name: "Available product stock", state: available > 0 && !invalid ? "verified-read" : "attention", detail: available + " of " + tracked.length + " tracked product records have positive stock; " + (products.length - tracked.length) + " untracked. Counts are pooled by product, not verified per size." },
+    { name: "Available product stock", state: available > 0 && !invalid ? "verified-read" : "attention", detail: available + " of " + tracked.length + " tracked product records have positive stock; " + (products.length - tracked.length) + " untracked. Counts are pooled where no verified size records exist." },
   ];
 }
 export async function releaseReadiness(): Promise<ReadinessCheck[]> {
@@ -54,7 +54,7 @@ export async function releaseReadiness(): Promise<ReadinessCheck[]> {
     { name: "Staff AI pilot", state: providers.length ? "configured" : "optional", detail: providers.length ? providers.map(provider => conciergeProviderLabels[provider]).join(", ") + " configuration detected. No paid requests made; gateway security and provider budgets must be verified before use." : "No enabled and configured model provider. Local interpretation remains available." },
     { name: "Seller details", state: seller ? "configured" : "attention", detail: seller ? "Seller identity configuration passes the internal worksheet checks (excluding VAT-specific validation). Legal and tax review remains necessary." : "Seller identity configuration not verified or incomplete." },
     { name: "Identity gateway", state: gateway === "sites" || gateway === "cloudflare-access" ? "manual" : "blocked", detail: "Verify the configured gateway strips spoofed identity headers and protects direct origin access. An authenticated page request does not prove the gateway is secure." },
-    { name: "Size-level inventory", state: "manual", detail: "Current checkout stock is pooled by product. Reconcile existing stock and reservations before introducing size variants." },
+    { name: "Size-level inventory", state: "manual", detail: "Size-specific reservations are implemented for converted products. Legacy products remain pooled; verify physical counts and drain provider sessions before any conversion." },
     { name: "End-to-end release", state: "manual", detail: "Verify main deployment, mobile/tablet/desktop journeys, a test checkout, signed webhook, email, fulfilment, refund, shipping and tax settings. Configuration is not live verification." },
   ];
 }

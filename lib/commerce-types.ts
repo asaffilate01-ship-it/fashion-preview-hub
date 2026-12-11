@@ -46,6 +46,7 @@ export type CommerceOrder = {
   fulfilmentStatus: string;
   statusRevision: string;
   fulfilmentRevision: string;
+  inventoryHoldRevision?: string;
   customerName: string;
   customerEmail: string;
   currency: string;
@@ -100,6 +101,7 @@ export type CommerceOverview = {
 
 export type OrderPackingDetails = {
   orderNumber: string;
+  inventoryHoldRevision?: string;
   recipient: string;
   addressLines: string[];
   changes: { id: string; field: string; previous: string; value: string; actor: string; createdAt: string }[];
