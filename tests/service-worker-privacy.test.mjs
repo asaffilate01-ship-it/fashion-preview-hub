@@ -23,7 +23,7 @@ function navigate(harness, path, headers = {}) {
 }
 test("private and transactional routes are never intercepted or cached", () => {
   const h = harness();
-  for (const path of ["/admin", "/api/catalog", "/pro/quotation/private", "/pro/proof/private", "/try-on", "/bag", "/saved", "/search?q=private", "/products/court-polo?token=private"]) assert.equal(navigate(h, path), undefined, path);
+  for (const path of ["/admin", "/account", "/api/account/edit", "/api/catalog", "/pro/quotation/private", "/pro/proof/private", "/try-on", "/bag", "/saved", "/search?q=private", "/products/court-polo?token=private"]) assert.equal(navigate(h, path), undefined, path);
   assert.equal(navigate(h, "/products/court-polo", {authorization: "Bearer fake"}), undefined);
 });
 test("public navigation receives a generic offline shell, not cached HTML", async () => {
