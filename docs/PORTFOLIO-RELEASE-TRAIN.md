@@ -35,3 +35,6 @@ Read-only partner API for catalogue and availability (P9/P10) and staff division
 
 ## Third foundation batch
 Internal purchase authorisation register (P4) links reviewed costings to balanced variant breakdowns and independent, revision-guarded decisions. Explicit migration and further supplier issuance and warehouse lot release remain required. See [purchase authorisations](PURCHASE-AUTHORISATIONS.md).
+
+## Fourth foundation batch
+Private account edit and launch preference register (P6/P11), account-first mobile dock and PWA shortcuts (P5/P7), explicit migration and negative access checks (P1). Feature off by default; no customer data or campaign activation. See [customer account](CUSTOMER-ACCOUNT.md).
