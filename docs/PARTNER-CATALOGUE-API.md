@@ -10,3 +10,5 @@ Both endpoints are off by default. Merchant-controlled configuration must explic
 - Existing per-isolate limits are a temporary abuse guard, not distributed quotas. Production requires provider-level abuse limits, secure logging redaction, credential rotation, verification from approved server origins, and gateway review. Do not activate yet.
 
 Next: independent consuming adapter in Omniqora; CricLume teamwear enquiry handover needs separate signed idempotent write contract, review, consent and isolation. Zoryn Pay payment integration has its own release gates. PLAY/VENUE remain separate until repos and contracts are confirmed. Public design hub is not a booking service.
+
+A separate default-off `trade:request` scope now supports signed non-personal enquiry intake and review status. See [trade request contract](PARTNER-TRADE-API.md). Existing read-only scopes remain unchanged.
