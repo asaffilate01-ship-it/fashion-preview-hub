@@ -41,7 +41,7 @@ export default async function DepartmentPage({ params }: { params: Promise<{ slu
     <main className={styles.page}>
       <SiteNavigation />
       <nav className={styles.breadcrumb} aria-label="Breadcrumb">
-        <Link href="/">KALËTHON</Link><span aria-hidden="true">/</span><span aria-current="page">{department.title}</span>
+        <Link href="/">KALËTHON</Link><span aria-hidden="true">/</span><Link href="/divisions">Divisions</Link><span aria-hidden="true">/</span><span aria-current="page">{department.title}</span>
       </nav>
       <section className={styles.hero} aria-labelledby="department-title">
         <div className={styles.heroMedia}>

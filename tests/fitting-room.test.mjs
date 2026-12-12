@@ -45,9 +45,15 @@ test("the studio submits the selected photograph and requires issued access for 
   });
   const { default: worker } = await import("../dist/server/index.js");
   const invoke = (request) => worker.fetch(request, {}, { waitUntil() {}, passThroughOnException() {} });
+  const rejected = await invoke(new Request("http://localhost/api/try-on",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({productId:"golf-polo",colourKey:"navy-bone",modelImage:"data:image/jpeg;base64,AAAA"})}));
+  assert.equal(rejected.status,400);
+  assert.equal(calls.length,0);
+  const foreign = await invoke(new Request("http://localhost/api/try-on",{method:"POST",headers:{"Content-Type":"application/json",Origin:"https://other.example"},body:JSON.stringify({consent:true})}));
+  assert.equal(foreign.status,403);
+  assert.equal(calls.length,0);
   const started = await invoke(new Request("http://localhost/api/try-on", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ productId: "golf-polo", colourKey: "navy-bone", modelImage: "data:image/jpeg;base64,AAAA" }),
+    body: JSON.stringify({ consent: true, productId: "golf-polo", colourKey: "navy-bone", modelImage: "data:image/jpeg;base64,AAAA" }),
   }));
   assert.equal(started.status, 200);
   const { access } = await started.json();

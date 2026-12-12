@@ -125,7 +125,7 @@ export default function Home() {
 
       <section aria-label="Explore KALËTHON departments" style={{ padding: "20px 24px 18px", background: "#f7f5f0" }}>
         <div style={{ maxWidth: 1320, margin: "0 auto" }}>
-          <p style={{ textTransform: "uppercase", letterSpacing: ".18em", fontSize: 11, marginBottom: 14 }}>The world of KALËTHON</p>
+          <p style={{ textTransform: "uppercase", letterSpacing: ".18em", fontSize: 11, marginBottom: 14 }}>The world of KALËTHON</p><Link href="/divisions" style={{display:"inline-flex",alignItems:"center",minHeight:44,marginBottom:8,textDecoration:"underline"}}>Explore all KALËTHON divisions ↗</Link>
           <nav aria-label="Luxury and specialist collections" style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
             {[
               ["Men", "men"], ["Women", "women"], ["Sportswear", "sport"], ["Sports goods", "equipment"], ["Studio", "studio"], ["Leather goods", "leather"],
@@ -267,22 +267,22 @@ export default function Home() {
         name: "The essential KALËTHON edit",
         url: "https://kalethon.com/#pieces",
         itemListElement: [
-          ["Court Polo", "court-polo-bone", "/catalog/court-polo-k.webp", "85.00"],
-          ["Court Polo — Oxblood", "court-polo-oxblood", "/catalog/court-polo-oxblood.webp", "85.00"],
-          ["Casual Contrast Polo", "casual-contrast-polo", "/media/campaign-polo-960.webp", "85.00"],
-          ["Links Golf Polo", "links-golf-polo", "/collections/golf.jpg", "85.00"],
-          ["Baseline Tennis Polo", "baseline-tennis-polo", "/collections/tennis.jpg", "85.00"],
-          ["Performance Tee", "performance-tee-ink", "/try-on/form-tee.jpg", "76.00"],
-          ["Poise Pullover Hoodie", "poise-hoodie-bone", "/catalog/poise-pullover-hoodie.webp", "125.00"],
-          ["Poise Pullover Hoodie — Sage", "poise-hoodie-sage", "/catalog/poise-pullover-hoodie-sage.webp", "125.00"],
-          ["Club Pullover Hoodie", "club-hoodie-bone", "/media/campaign-hoodie-track-960.webp", "125.00"],
-          ["Club Zip Hoodie", "club-zip-hoodie", "/media/club-zip-hoodie-960.webp", "133.00"],
-          ["Club Zip Hoodie — Stone", "club-zip-hoodie-stone", "/catalog/club-zip-hoodie-stone.webp", "133.00"],
-          ["Motion Jogger", "motion-jogger-stone", "/try-on/motion-jogger.jpg", "110.00"],
-          ["Court Short", "court-short-navy", "/try-on/court-short-photo.webp", "78.00"],
-          ["Court Skort", "court-skirt-oxblood", "/try-on/court-skort-photo.webp", "92.00"],
-          ["Club Tracksuit", "club-tracksuit-ink", "/media/campaign-hoodie-track-960.webp", "225.00"],
-        ].map(([name, id, image, price], index) => ({
+          ["Court Polo", "court-polo-bone", "/catalog/court-polo-k.webp"],
+          ["Court Polo — Oxblood", "court-polo-oxblood", "/catalog/court-polo-oxblood.webp"],
+          ["Casual Contrast Polo", "casual-contrast-polo", "/media/campaign-polo-960.webp"],
+          ["Links Golf Polo", "links-golf-polo", "/collections/golf.jpg"],
+          ["Baseline Tennis Polo", "baseline-tennis-polo", "/collections/tennis.jpg"],
+          ["Performance Tee", "performance-tee-ink", "/try-on/form-tee.jpg"],
+          ["Poise Pullover Hoodie", "poise-hoodie-bone", "/catalog/poise-pullover-hoodie.webp"],
+          ["Poise Pullover Hoodie — Sage", "poise-hoodie-sage", "/catalog/poise-pullover-hoodie-sage.webp"],
+          ["Club Pullover Hoodie", "club-hoodie-bone", "/media/campaign-hoodie-track-960.webp"],
+          ["Club Zip Hoodie", "club-zip-hoodie", "/media/club-zip-hoodie-960.webp"],
+          ["Club Zip Hoodie — Stone", "club-zip-hoodie-stone", "/catalog/club-zip-hoodie-stone.webp"],
+          ["Motion Jogger", "motion-jogger-stone", "/try-on/motion-jogger.jpg"],
+          ["Court Short", "court-short-navy", "/try-on/court-short-photo.webp"],
+          ["Court Skort", "court-skirt-oxblood", "/try-on/court-skort-photo.webp"],
+          ["Club Tracksuit", "club-tracksuit-ink", "/media/campaign-hoodie-track-960.webp"],
+        ].map(([name, id, image], index) => ({
           "@type": "ListItem",
           position: index + 1,
           item: {
@@ -291,7 +291,6 @@ export default function Home() {
             image: `https://kalethon.com${image}`,
             brand: { "@type": "Brand", name: "KALËTHON" },
             url: `https://kalethon.com/#product-${id}`,
-            offers: { "@type": "Offer", priceCurrency: "GBP", price, availability: "https://schema.org/PreOrder", url: `https://kalethon.com/#product-${id}` },
           },
         })),
       }) }} />
@@ -322,7 +321,7 @@ export default function Home() {
         </div>
         <div className="footer-links">
           <div><p>Shop</p><a href="#pieces">Finished colourways</a><Link href="/stylist">Style Studio</Link><Link href="/concierge">Style Concierge</Link><a href="#collections">Sport collections</a><a href="#hoodies">Hoodies</a>{collections.map((collection) => <Link href={`/sport/${collection.id}`} key={collection.id}>{collection.name}</Link>)}</div>
-          <div><p>KALËTHON</p><a href="#story">Our standard</a><a href="#story">Materials</a><a href="#story">Care</a><Link href="/journal">Journal</Link></div>
+          <div><p>KALËTHON</p><Link href="/divisions">All divisions</Link><a href="#story">Our standard</a><a href="#story">Materials</a><a href="#story">Care</a><Link href="/journal">Journal</Link></div>
           <div><p>Client service</p><Link href="/contact">Contact and questions</Link><Link href="/account">Your account</Link><a href="mailto:hello@kalethon.com">hello@kalethon.com</a><Link href="/legal/delivery">Delivery</Link><Link href="/delivery-to">Where we deliver</Link><Link href="/legal/returns-and-refunds">Returns & refunds</Link><Link href="/measurements">Measurements & size guide</Link><SocialLinks /></div>
           <div><p>Legal & privacy</p><Link href="/legal/terms-and-conditions">Terms</Link><Link href="/legal/privacy-policy">Privacy</Link><Link href="/legal/cookie-policy">Cookies</Link><Link href="/legal/accessibility">Accessibility</Link><CookieSettingsButton /></div>
         </div>

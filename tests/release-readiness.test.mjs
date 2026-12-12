@@ -67,6 +67,7 @@ test("readiness distinguishes verified reads, configuration and manual checks wi
   const get=name=>checks.find(check=>check.name===name);
   assert.equal(get("Published catalogue").state,"blocked");
   assert.equal(get("Stripe checkout").state,"attention");
+  assert.equal(get("Explicit checkout activation").state,"attention");
   assert.equal(get("Stripe webhook").state,"configured");
   assert.equal(get("Staff AI pilot").state,"configured");
   assert.equal(get("End-to-end release").state,"manual");

@@ -12,6 +12,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date("2026-08-30T00:00:00Z");
   return [
     { url: baseUrl, lastModified: now, changeFrequency: "weekly", priority: 1 },
+    { url: `${baseUrl}/divisions`, lastModified: new Date("2026-12-12T00:00:00Z"), changeFrequency: "monthly", priority: 0.85 },
     ...kalethonDepartments.map((department) => ({ url: `${baseUrl}/collections/${department.slug}`, lastModified: now, changeFrequency: "weekly" as const, priority: 0.85 })),
     ...featuredProducts.map((product) => ({ url: `${baseUrl}/products/${product.slug}`, lastModified: now, changeFrequency: "weekly" as const, priority: 0.75 })),
     { url: `${baseUrl}/delivery-to`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },

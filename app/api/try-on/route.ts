@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { rateLimitResponse } from "@/lib/rate-limit";
 
+import { BodyTooLargeError, readBoundedJson } from "@/lib/bounded-json";
 import { issuePreviewAccess } from "@/lib/try-on-access";
 import { tryOnProducts } from "@/lib/try-on-catalogue";
 
@@ -15,6 +16,8 @@ function safeMessage(status: number) {
 }
 
 export async function POST(request: Request) {
+  const origin = request.headers.get("origin");
+  if (origin !== null && origin !== new URL(request.url).origin) return NextResponse.json({message:"Invalid origin."},{status:403,headers:{"Cache-Control":"private, no-store"}});
   const limited = rateLimitResponse(request, "try-on", 6, 60, "The virtual studio is busy with your recent requests. Please wait a moment and try again.");
   if (limited) return limited;
 
@@ -32,8 +35,12 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = await request.json();
-    const { productId, modelImage, colourKey } = body ?? {};
+    const input = await readBoundedJson(request, MAX_BODY_BYTES);
+    if (!input || typeof input !== "object" || Array.isArray(input)) return NextResponse.json({message:"The try-on request was not valid."},{status:400});
+    const body = input as Record<string, unknown>;
+    if (body.consent !== true) return NextResponse.json({message:"Consent is required before sending a portrait to the virtual studio."},{status:400,headers:{"Cache-Control":"private, no-store"}});
+    const { productId, modelImage, colourKey } = body;
+    if (typeof productId !== "string") return NextResponse.json({message:"The try-on request was not valid."},{status:400});
     const piece = tryOnProducts.find((product) => product.id === productId);
     const colour = piece?.colourways.find((option) => option.key === colourKey);
     const imagePath = colour && (colour.image ?? piece?.image);
@@ -54,6 +61,8 @@ export async function POST(request: Request) {
 
     const response = await fetch("https://api.fashn.ai/v1/run", {
       method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(20000),
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
@@ -81,7 +90,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: safeMessage(502) }, { status: 502 });
     }
     return NextResponse.json({ id: data.id, access: await issuePreviewAccess(data.id, apiKey) }, { headers: { "Cache-Control": "private, no-store" } });
-  } catch {
-    return NextResponse.json({ message: "The virtual studio could not read this request." }, { status: 400 });
+  } catch (error) {
+    if (error instanceof BodyTooLargeError) return NextResponse.json({message:"The selected image is too large."},{status:413,headers:{"Cache-Control":"private, no-store"}});
+    return NextResponse.json({ message: "The virtual studio could not read this request." }, { status: 400, headers: {"Cache-Control":"private, no-store"} });
   }
 }

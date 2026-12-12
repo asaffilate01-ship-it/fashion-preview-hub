@@ -185,6 +185,7 @@ export default function TryOnClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           productId: selected.id,
+          consent: true,
           modelImage: personImage,
           colourKey: selectedColour.key,
         }),
