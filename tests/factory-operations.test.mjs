@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
-import {validateDetails,costingTotal,transitionRecord,qualifiedSupplier} from "../lib/factory-operations.ts";
-import {ensureFactorySchema,persistFactoryRecord,latestFactoryRecord,listFactoryRecords,factoryHistory} from "../db/factory-operations.ts";
+import {validateDetails,costingTotal,transitionRecord,qualifiedSupplier,costingPinsMatch,draftProcurementWorksheet} from "../lib/factory-operations.ts";
+import {ensureFactorySchema,persistFactoryRecord,latestFactoryRecord,listFactoryRecords,factoryHistory,hasFailedLot} from "../db/factory-operations.ts";
 const now="2026-12-10T10:00:00.000Z",actor="maker@example.test",reviewer="owner@example.test";
 const supplier={legalName:"Example supplier",factory:"Site A",country:"PK",scope:"Apparel",registration:"reg-1",audit:"audit-1",traceability:"trace-1",compliance:"lab-1",quality:"qc-1",validUntil:"2027-12-10"};
 const make=(kind,details)=>({id:crypto.randomUUID(),version:1,kind,status:"draft",details,createdBy:actor,actor,note:"draft",at:now});
@@ -46,4 +46,28 @@ test("factory API rejects anonymous, merchandising and cross-origin mutations",a
  const oldP=process.env.PRODUCTION_EMAILS,oldM=process.env.MERCHANDISING_EMAILS;
  try{process.env.PRODUCTION_EMAILS=actor;process.env.MERCHANDISING_EMAILS="merch@example.test";assert.equal((await run()).status,403);assert.equal((await run({"oai-authenticated-user-email":"merch@example.test"})).status,403);assert.equal((await run({"oai-authenticated-user-email":actor,Origin:"https://untrusted.test"},"POST")).status,403);}
  finally{if(oldP===undefined)delete process.env.PRODUCTION_EMAILS;else process.env.PRODUCTION_EMAILS=oldP;if(oldM===undefined)delete process.env.MERCHANDISING_EMAILS;else process.env.MERCHANDISING_EMAILS=oldM;}
+});
+
+test("failed lots block separate pass records atomically across costings for the same supplier",async()=>{
+ const sql=new DatabaseSync(":memory:");
+ const db={prepare(query){const s=sql.prepare(query);const b=(args=[])=>({bind(...a){return b(a)},run:async()=>({meta:{changes:s.run(...args).changes}}),first:async()=>s.get(...args)??null,all:async()=>({results:s.all(...args)})});return b();}};
+ try{
+  await ensureFactorySchema(db);
+  const supplierId=crypto.randomUUID(),c=make("costing",{supplierId}),other=make("costing",{supplierId});
+  await persistFactoryRecord(db,c,0,[]);await persistFactoryRecord(db,other,0,[]);
+  await persistFactoryRecord(db,make("inspection",{costingId:c.id,lot:" LOT-A ",decision:"fail"}),0,[]);
+  assert.equal(await hasFailedLot(db,supplierId,"lot-a"),true);
+  const pass=make("inspection",{costingId:other.id,lot:"lot-a",decision:"pass",_supplierId:supplierId});
+  await assert.rejects(persistFactoryRecord(db,pass,0,[]),/changed/);
+  await persistFactoryRecord(db,{...pass,details:{...pass.details,lot:"lot-b"}},0,[]);
+ }finally{sql.close();}
+});
+test("procurement export is a draft and requires exact current reviewed evidence pins",()=>{
+ const v=review(make("supplier",validateDetails("supplier",supplier,now)));
+ const sample={id:crypto.randomUUID(),version:3,status:"sample-approved",details:{supplier:v.details.legalName,factory:v.details.factory,model:"KAL-POLO-BONE",family:"KL-L05",colourway:"Bone",revision:"P1",block:"P-POLO",sizeSet:"XS–3XL",materialLot:"LOT",evidence:{bom:"BOM-1"}}};
+ const cost=review(make("costing",{supplierId:v.id,sampleId:sample.id,_supplierVersion:String(v.version),_sampleVersion:String(sample.version),quantity:"10",unitPence:"1000",toolingPence:"0",freightPence:"0",otherPence:"0",quoteRef:"Q1",validUntil:"2027-01-01"}));
+ assert.equal(costingPinsMatch(cost,v,sample),true);
+ const text=draftProcurementWorksheet(cost,v,sample,now);assert.match(text,/NOT A PURCHASE ORDER/);assert.match(text,/100\.00 GBP/);
+ assert.throws(()=>draftProcurementWorksheet(cost,v,{...sample,version:4},now),/current matching/);
+ assert.throws(()=>draftProcurementWorksheet(cost,{...v,status:"suspended"},sample,now),/current matching/);
 });

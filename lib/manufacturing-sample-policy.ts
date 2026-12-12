@@ -46,6 +46,10 @@ export function transitionSample(current:SampleRevision,action:unknown,input:{ac
   if(!note)throw Error("Record the review decision and supporting reason.");
   if(missingEvidence(details).length)throw Error("Incomplete evidence cannot be reviewed.");
   status=action==="approve"?"sample-approved":"changes-requested";
+ }else if(action==="revoke"){
+  if(!input.reviewer||status!=="sample-approved"||actor===current.createdBy)throw Error("An independent authorised reviewer must withdraw sample approval.");
+  if(!note)throw Error("Record the review decision and supporting reason.");
+  status="changes-requested";
  }else throw Error("Unknown sample action.");
  return {...current,version:current.version+1,status,details,actor,note,at:new Date().toISOString()};
 }

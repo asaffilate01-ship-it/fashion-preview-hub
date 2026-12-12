@@ -18,6 +18,8 @@ test("sample policy rejects unrelated blocks, missing evidence, unauthorised or 
  assert.throws(()=>transitionSample(submitted,"approve",{actor:"maker@example.test",production:true,reviewer:true,note:"checked"}),/independent/);
  assert.throws(()=>transitionSample(submitted,"approve",{actor:"other@example.test",production:true,reviewer:false,note:"checked"}),/independent/);
  const approved=transitionSample(submitted,"approve",{actor:"owner@example.test",production:false,reviewer:true,note:"Physical sample and evidence reviewed."});assert.equal(approved.status,"sample-approved");
+ const revoked=transitionSample(approved,"revoke",{actor:"owner@example.test",production:false,reviewer:true,note:"Material lot withdrawn."});assert.equal(revoked.status,"changes-requested");
+ assert.throws(()=>transitionSample(approved,"revoke",{actor:"maker@example.test",production:true,reviewer:true,note:"Self revoke"}),/independent/);
  assert.throws(()=>transitionSample(approved,"save",{actor:"maker@example.test",production:true,reviewer:false,details:draft.details}),/Only production/);
 });
 test("D1 append-only sample revisions preserve history and reject stale writes",async()=>{
