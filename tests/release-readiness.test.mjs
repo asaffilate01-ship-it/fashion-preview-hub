@@ -5,6 +5,7 @@ import ts from "typescript";
 import { emptyBrief, briefJsonSchema, readModelBrief } from "../lib/concierge-brief.ts";
 import { conciergeProviders, conciergeProviderLabels } from "../lib/concierge-providers.ts";
 import { featuredProducts } from "../lib/featured-products.ts";
+import { dailyAiLimit } from "../lib/ai-admission-policy.ts";
 import { checkoutPolicy } from "../lib/checkout-policy.ts";
 import { deliveryPolicy } from "../lib/delivery-policy.ts";
 
@@ -58,7 +59,7 @@ test("readiness distinguishes verified reads, configuration and manual checks wi
   const env={STRIPE_SECRET_KEY:"sk_test_fake",STRIPE_WEBHOOK_SECRET:"whsec_hidden",RESEND_API_KEY:"resend_hidden",ORDER_EMAIL_FROM:"orders@example.test",FASHN_API_KEY:"fashn_hidden"};
   let products=null,calls=0;
   const readiness=compile("lib/release-readiness.ts",{
-    "@/lib/checkout-policy":{checkoutPolicy},"@/lib/delivery-policy":{deliveryPolicy},"@/lib/featured-products":{featuredProducts},"@/lib/stripe-connection":{stripeConnection:()=>({endpoint:"private",headers:{Authorization:env.STRIPE_SECRET_KEY}})},
+    "@/lib/ai-admission-policy":{dailyAiLimit},"@/lib/checkout-policy":{checkoutPolicy},"@/lib/delivery-policy":{deliveryPolicy},"@/lib/featured-products":{featuredProducts},"@/lib/stripe-connection":{stripeConnection:()=>({endpoint:"private",headers:{Authorization:env.STRIPE_SECRET_KEY}})},
     "@/lib/invoice-preparation":{parseVerifiedSeller:()=>{throw new Error("missing");}},
     "@/lib/concierge-provider":{availableConciergeProviders:()=>["claude"]},"@/lib/concierge-providers":{conciergeProviderLabels},
     "@/db/commerce":{getPublishedCatalogue:async(options)=>{calls++;assert.deepEqual(options,{seed:false});if(products===null) throw Error("missing DB");return products;}},
@@ -69,7 +70,8 @@ test("readiness distinguishes verified reads, configuration and manual checks wi
   assert.equal(get("Stripe checkout").state,"attention");
   assert.equal(get("Explicit checkout activation").state,"attention");
   assert.equal(get("Stripe webhook").state,"configured");
-  assert.equal(get("Staff AI pilot").state,"configured");
+  assert.equal(get("Staff AI pilot").state,"attention");
+  assert.equal(get("Virtual try-on").state,"attention");
   assert.equal(get("End-to-end release").state,"manual");
   assert.doesNotMatch(JSON.stringify(checks),/sk_test_fake|whsec_hidden|resend_hidden|orders@example|fashn_hidden|Authorization/);
   products=[{sku:featuredProducts[0].sku,price:8000,tracked:true,available:1}];

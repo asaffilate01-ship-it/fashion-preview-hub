@@ -193,7 +193,7 @@ export default function TryOnClient() {
       const runData = await runResponse.json();
       if (!runResponse.ok) {
         if (runData.code === "not_configured") {
-          throw new Error("Virtual try-on is ready; the secure FASHN API key still needs to be connected.");
+          throw new Error(runData.message || "The virtual studio is awaiting secure activation.");
         }
         throw new Error(runData.message || "The virtual studio could not start. Please try again.");
       }

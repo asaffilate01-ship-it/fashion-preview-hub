@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { rateLimitResponse } from "@/lib/rate-limit";
 
+import { admitAiRequest } from "@/lib/ai-admission";
 import { BodyTooLargeError, readBoundedJson } from "@/lib/bounded-json";
 import { issuePreviewAccess } from "@/lib/try-on-access";
 import { tryOnProducts } from "@/lib/try-on-catalogue";
@@ -59,6 +60,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: "The try-on request was not valid." }, { status: 400 });
     }
 
+    const admission = await admitAiRequest("try-on");
+    if (admission !== "admitted") return NextResponse.json({code:admission === "limited"?"daily_limit":"not_configured",message:admission === "limited"?"The daily virtual studio limit has been reached.":"The virtual studio is not currently accepting new previews."},{status:admission === "limited"?429:503,headers:{"Cache-Control":"private, no-store"}});
     const response = await fetch("https://api.fashn.ai/v1/run", {
       method: "POST",
       redirect: "error",

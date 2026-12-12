@@ -38,3 +38,6 @@ Internal purchase authorisation register (P4) links reviewed costings to balance
 
 ## Fourth foundation batch
 Private account edit and launch preference register (P6/P11), account-first mobile dock and PWA shortcuts (P5/P7), explicit migration and negative access checks (P1). Feature off by default; no customer data or campaign activation. See [customer account](CUSTOMER-ACCOUNT.md).
+
+## Fifth foundation batch
+Global D1 daily AI admission limits (P0/P1/P8), explicit paid-preview activation, safe fallback and read-only readiness diagnostics. Explicit migration and live provider verification remain required.

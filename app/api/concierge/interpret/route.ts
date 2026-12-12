@@ -3,6 +3,7 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { availableConciergeProviders, conciergePilotConfigured, interpretConciergeBrief } from "@/lib/concierge-provider";
 import { conciergeProviders } from "@/lib/concierge-providers";
 import { z } from "zod";
+import { admitAiRequest } from "@/lib/ai-admission";
 
 export const dynamic = "force-dynamic";
 const bodySchema = z.object({ prompt: z.string().trim().min(1).max(600), consent: z.literal(true), provider: z.enum(conciergeProviders).default("openai") }).strict();
@@ -37,6 +38,8 @@ export async function POST(request: Request) {
   const limit = checkRateLimit("concierge-staff:" + staff.email.toLowerCase(), 5, 60);
   const globalLimit = checkRateLimit("concierge-pilot-isolate", 20, 60);
   if (!limit.allowed || !globalLimit.allowed) return reply({ message: "AI pilot limit reached. Use local interpretation." }, 429, { "Retry-After": String(Math.max(limit.retryAfterSeconds, globalLimit.retryAfterSeconds)) });
+  const admission = await admitAiRequest("concierge");
+  if(admission !== "admitted") return reply({message:admission === "limited"?"Daily AI limit reached. Use local interpretation.":"AI usage controls are not ready. Use local interpretation."},admission === "limited"?429:503);
   const brief = await interpretConciergeBrief(parsed.data.provider, parsed.data.prompt);
   if (!brief) return reply({ message: "AI could not interpret the brief. Use local interpretation or choose preferences." }, 502);
   return reply({ brief, provider: parsed.data.provider });
