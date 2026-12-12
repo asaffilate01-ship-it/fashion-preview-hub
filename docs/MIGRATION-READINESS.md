@@ -1,0 +1,6 @@
+# Read-only schema preflight (P0/P1/P12)
+Owner-only /admin/readiness/schema checks static required table/index/trigger names via sqlite_master and selected columns via SELECT ... LIMIT 0. Does not initialise schema, run migrations, query records or show provider secrets. Missing, drift and unavailable are separate; present means readable objects/columns only, not verified constraints, trigger bodies, migration history, data integrity, RLS or production readiness.
+
+Before enabling new features: verify the actual D1 binding, source/host deployment alignment and backup/restore; reconcile the existing bootstrap/Drizzle schema and factory/sample/receiving registers; explicitly apply relevant operator migrations (purchase authorisations before receipt posting; receipt posting before publication). Account edit, AI admission and partner trade are independent additive migrations. Review actual definitions/constraints, run regression and controlled integration tests, preserve rollback and confirm permissions. Do not execute SQL automatically from a dashboard. See the feature-specific docs for flags and prerequisites.
+
+The offline PWA shell now recognises /divisions as public navigation but still never caches catalogue HTML, account, checkout, API, try-on or confidential proof pages. Device and browser acceptance remains outstanding.
