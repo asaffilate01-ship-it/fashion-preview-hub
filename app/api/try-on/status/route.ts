@@ -30,6 +30,8 @@ export async function GET(request: Request) {
     const response = await fetch(`https://api.fashn.ai/v1/status/${encodeURIComponent(id)}`, {
       headers: { Authorization: `Bearer ${apiKey}` },
       cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(15000),
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {

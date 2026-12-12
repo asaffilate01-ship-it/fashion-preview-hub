@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import ts from "typescript";
+import { BodyTooLargeError,readBoundedJson } from "../lib/bounded-json.ts";
 import { tryOnProducts } from "../lib/try-on-catalogue.ts";
 import { featuredProducts, productSizeGuide, studioProductId } from "../lib/featured-products.ts";
 import { issuePreviewAccess, verifyPreviewAccess } from "../lib/try-on-access.ts";
@@ -51,7 +53,17 @@ test("the studio submits the selected photograph and requires issued access for 
   const foreign = await invoke(new Request("http://localhost/api/try-on",{method:"POST",headers:{"Content-Type":"application/json",Origin:"https://other.example"},body:JSON.stringify({consent:true})}));
   assert.equal(foreign.status,403);
   assert.equal(calls.length,0);
-  const started = await invoke(new Request("http://localhost/api/try-on", {
+  const closed = await invoke(new Request("http://localhost/api/try-on",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({consent:true,productId:"golf-polo",colourKey:"navy-bone",modelImage:"data:image/jpeg;base64,AAAA"})}));
+  assert.equal(closed.status,503);assert.equal(calls.length,0);
+  const source=readFileSync(new URL("../app/api/try-on/route.ts",import.meta.url),"utf8");
+  const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+  const exports={};let admission="limited";
+  const deps={"next/server":{NextResponse:{json:(value,options)=>Response.json(value,options)}},"@/lib/rate-limit":{rateLimitResponse:()=>null},"@/lib/ai-admission":{admitAiRequest:async()=>admission},"@/lib/bounded-json":{BodyTooLargeError,readBoundedJson},"@/lib/try-on-access":{issuePreviewAccess},"@/lib/try-on-catalogue":{tryOnProducts}};
+  new Function("require","exports",js)(name=>deps[name],exports);
+  const startRequest=()=>new Request("http://localhost/api/try-on",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({consent:true,productId:"golf-polo",colourKey:"navy-bone",modelImage:"data:image/jpeg;base64,AAAA"})});
+  assert.equal((await exports.POST(startRequest())).status,429);assert.equal(calls.length,0);
+  admission="admitted";
+  const started = await exports.POST(new Request("http://localhost/api/try-on", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ consent: true, productId: "golf-polo", colourKey: "navy-bone", modelImage: "data:image/jpeg;base64,AAAA" }),
   }));
