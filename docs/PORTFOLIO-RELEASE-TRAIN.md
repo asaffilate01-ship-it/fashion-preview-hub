@@ -50,3 +50,6 @@ Signed and idempotent, division-scoped non-personal trade intake and independent
 
 ## Product publication batch
 Independent publication requests, review and separate gated activation of existing fully unsold posted apparel (P2/P4), with atomic current evidence and variant stock guards. Explicit migration, recall and real operations checks required. See [publication](PRODUCT-PUBLICATION.md).
+
+## Operator preflight batch
+Owner-only read-only schema contract inventory and division PWA offline fallback (P0/P1/P5/P7/P12). Object/column presence is not a production migration or release certificate. See [schema preflight](MIGRATION-READINESS.md).

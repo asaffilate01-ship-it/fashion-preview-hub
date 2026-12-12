@@ -29,6 +29,7 @@ test("private and transactional routes are never intercepted or cached", () => {
 test("public navigation receives a generic offline shell, not cached HTML", async () => {
   const response = await navigate(harness(), "/products/court-polo");
   assert.equal(await response.text(), "Offline shell");
+  assert.equal(await (await navigate(harness(), "/divisions")).text(),"Offline shell");
 });
 test("activation purges only previous Kalethon caches and precaches no catalogue HTML", async () => {
   const h = harness();

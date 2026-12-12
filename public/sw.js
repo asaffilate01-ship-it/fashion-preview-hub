@@ -1,6 +1,6 @@
 const CACHE = "kalethon-shell-v2";
 const PRECACHE = ["/offline", "/favicon.svg", "/apple-touch-icon.png", "/kalethon-mark.svg"];
-const publicNavigation = (path) => path === "/" || /^\/(collections|products|sport|journal|search|measurements|delivery-to)(\/|$)/.test(path);
+const publicNavigation = (path) => path === "/" || /^\/(divisions|collections|products|sport|journal|search|measurements|delivery-to)(\/|$)/.test(path);
 const shellAsset = (path) => PRECACHE.includes(path) && path !== "/offline";
 
 self.addEventListener("install", (event) => {
