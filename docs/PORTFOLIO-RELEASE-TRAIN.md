@@ -29,3 +29,6 @@ Scope: all seven workstreams from the portfolio review, preserving existing KALÃ
 | P12 | Reconciled commercial analytics, integration monitoring, performance, accessibility, security and operational signoff. |
 
 Each phase must have tests, reviewed source, rollback, deployment checks and named business owner. Native devices, external credentials, actual samples and supplier contracts cannot be verified in source CI. No new Lovable dependencies or credits. Track pending work explicitly; do not enable services simply because an environment key exists.
+
+## Second foundation batch
+Read-only partner API for catalogue and availability (P9/P10) and staff division coverage dashboard (P12). Disabled by default; no external consumer or production credentials have been activated. See [partner contract](PARTNER-CATALOGUE-API.md).
