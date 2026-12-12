@@ -11,6 +11,6 @@ export function discoverConcierge(pieces: readonly StylePiece[], brief: Concierg
   }
   const looks = coordinatedLooks(pieces, { occasion, maxTotalPence: maxPricePence ?? undefined, inStockOnly }).filter((look) =>
     (!department || look.pieces.every(({ design }) => design.departments.some((value) => value === department))) &&
-    (!(query || colour || size) || filterStylePieces(look.pieces, { query, colour, size }).length > 0));
+    (!(query || colour || size) || filterStylePieces(look.pieces, { query, colour, size, inStockOnly }).length > 0));
   return { mode, total: looks.length, items: [], looks: looks.slice(0, 6) };
 }

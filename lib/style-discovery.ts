@@ -11,6 +11,8 @@ export type StylePiece = {
   design: FeaturedProduct;
   price: number | null;
   availability: "in_stock" | "out_of_stock" | "untracked" | "unknown";
+  /** Complete, reconciled rows only; never infer a size from pooled stock. */
+  sizeAvailability?: Record<string, number>;
 };
 export const availabilityLabels: Record<StylePiece["availability"], string> = {
   in_stock: "Product stock available", out_of_stock: "Out of stock",
@@ -65,6 +67,33 @@ export function catalogueSearchScore(query: string, title: string, fields: reado
   return (titleTokens.join(" ") === terms.join(" ") ? 100 : 0) + terms.filter(term=>matches(term,titleTokens)).length * 10 + terms.length;
 }
 
+export type SizeStockState="available"|"sold_out"|"unverified"|"not_offered";
+/** Only accept a complete, internally consistent snapshot for the known design. */
+export function verifiedSizeStock(design:FeaturedProduct,item:StorefrontProduct|undefined){
+  if(!item?.tracked||!item.sizeAvailability||!Number.isSafeInteger(item.available)||item.available<0)return undefined;
+  const map=item.sizeAvailability;
+  if(typeof map!=="object"||Array.isArray(map)||!design.sizes.length||Object.keys(map).length!==design.sizes.length)return undefined;
+  const entries=design.sizes.map(size=>[size,Object.hasOwn(map,size)?map[size]:undefined] as const);
+  if(entries.some(([,count])=>typeof count!=="number"||!Number.isSafeInteger(count)||count<0))return undefined;
+  if(entries.reduce((sum,[,count])=>sum+Number(count),0)!==item.available)return undefined;
+  return Object.fromEntries(entries) as Record<string,number>;
+}
+export function sizeStockState(piece:StylePiece,size:string):SizeStockState{
+  const label=piece.design.sizes.find(s=>normalizeStyle(s)===normalizeStyle(size));
+  if(!label)return "not_offered";
+  if(!piece.sizeAvailability||!Object.hasOwn(piece.sizeAvailability,label))return "unverified";
+  const n=piece.sizeAvailability[label];
+  return Number.isSafeInteger(n)&&n>=0?(n>0?"available":"sold_out"):"unverified";
+}
+export function sizeStockSnapshot(piece:StylePiece){
+  return Object.fromEntries(piece.design.sizes.map(size=>[size,sizeStockState(piece,size)]));
+}
+export function stockScope(piece:StylePiece){
+  return piece.sizeAvailability?"Verified size records; availability may change before checkout":"Product-level stock only; individual size availability is unverified";
+}
+export function productChoiceLink(slug:string,size?:string){
+  return "/products/"+encodeURIComponent(slug)+(size?"?size="+encodeURIComponent(size):"");
+}
 // A failed catalogue read differs from an empty or unpublished catalogue.
 // Editorial fallback never manufactures a price or availability.
 export function stylePieces(designs: readonly FeaturedProduct[], catalogue: readonly StorefrontProduct[] | null): StylePiece[] {
@@ -74,13 +103,15 @@ export function stylePieces(designs: readonly FeaturedProduct[], catalogue: read
     if (!item && catalogue !== null) return [];
     const price = item && Number.isSafeInteger(item.price) && item.price >= 0 ? item.price : null;
     const availability = !item ? "unknown" : !item.tracked ? "untracked" :
-      !Number.isFinite(item.available) ? "unknown" : item.available > 0 ? "in_stock" : "out_of_stock";
-    return [{ design, price, availability }];
+      (!Number.isSafeInteger(item.available)||item.available<0) ? "unknown" : item.available > 0 ? "in_stock" : "out_of_stock";
+    const sizeAvailability=verifiedSizeStock(design,item);
+    return [{ design, price, availability,...(sizeAvailability?{sizeAvailability}:{}) }];
   });
 }
 export function filterStylePieces(pieces: readonly StylePiece[], filters: StyleFilters): StylePiece[] {
   const query = filters.query ?? "";
-  const selected = pieces.filter(({ design, price, availability }) => {
+  const selected = pieces.filter((piece) => {
+    const {design,price,availability}=piece;
     if (catalogueSearchScore(query, design.title, designSearchFields(design)) < 0) return false;
     if (filters.department && !design.departments.some((department) => department === filters.department)) return false;
     if (filters.colour && normalizeStyle(design.colour) !== normalizeStyle(filters.colour)) return false;
@@ -88,7 +119,7 @@ export function filterStylePieces(pieces: readonly StylePiece[], filters: StyleF
     if (filters.occasion && !occasionIds[filters.occasion]?.includes(design.productId)) return false;
     if (filters.maxPricePence !== undefined && (!Number.isSafeInteger(filters.maxPricePence) || filters.maxPricePence < 0 ||
       price === null || price > filters.maxPricePence)) return false;
-    if (filters.inStockOnly && availability !== "in_stock") return false;
+    if (filters.inStockOnly && (availability !== "in_stock" || (filters.size && sizeStockState(piece,filters.size)!=="available"))) return false;
     return true;
   });
   if (filters.sort === "name") return selected.sort((a, b) => a.design.title.localeCompare(b.design.title, "en-GB"));

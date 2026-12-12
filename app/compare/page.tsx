@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import SiteNavigation from "@/components/site-navigation";
 import { SavePiece } from "@/components/saved-edit";
+import SizeStockSummary from "@/components/size-stock-summary";
 import { featuredProducts, productSizeGuide } from "@/lib/featured-products";
 import { getPublishedCatalogue } from "@/db/commerce";
 import { formatGBP } from "@/lib/store";
@@ -26,12 +27,12 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
     {pieces.length !== slugs.length && <p className={styles.notice}>Some selected pieces are unknown or no longer published.</p>}
     {pieces.length < 2 ? <div className={styles.empty}><h2>Choose at least two available designs.</h2><Link href="/stylist">Find pieces to compare ↗</Link></div> :
       <section aria-label="Product comparison" className={styles.comparison} style={{ "--comparison-count": pieces.length } as CSSProperties}>
-        {pieces.map(({design,price,availability}) => <article key={design.slug}>
+        {pieces.map(piece => {const {design,price,availability}=piece;return <article key={design.slug}>
           <Link className={styles.photo} href={`/products/${design.slug}`}><Image src={design.image} alt={`KALËTHON ${design.title}`} fill sizes="(max-width: 560px) 100vw, 50vw" unoptimized/></Link>
           <h2><Link href={`/products/${design.slug}`}>{design.title}</Link></h2>
           <dl>{[["Colour",design.colour],["Material",design.material],["Category",design.category],["Finish",design.finish],["Design sizes",design.sizes.join(" · ")],["Unit price",price === null ? "Not verified" : formatGBP(price)],["Stock",availabilityLabels[availability]]].map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-          <p className={styles.note}>Size-level stock is not verified.</p><Link className={styles.secondary} href={productSizeGuide(design)}>Size guide ↗</Link><SavePiece slug={design.slug}/><Link className={styles.primary} href={`/products/${design.slug}`}>View piece ↗</Link>
-        </article>)}
+          <SizeStockSummary piece={piece}/><Link className={styles.secondary} href={productSizeGuide(design)}>Size guide ↗</Link><SavePiece slug={design.slug}/><Link className={styles.primary} href={`/products/${design.slug}`}>View piece ↗</Link>
+        </article>;})}
       </section>}
   </div></main>;
 }

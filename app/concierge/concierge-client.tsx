@@ -6,25 +6,26 @@ import Link from "next/link";
 import Image from "next/image";
 import { briefSchema, emptyBrief, briefColours, briefDepartments, briefOccasions, briefSizes, parseLocalBrief, type ConciergeBrief } from "@/lib/concierge-brief";
 import { discoverConcierge } from "@/lib/concierge-discovery";
-import { availabilityLabels, parseBudget, type StylePiece } from "@/lib/style-discovery";
+import { availabilityLabels, parseBudget, productChoiceLink, type StylePiece } from "@/lib/style-discovery";
 import { formatGBP } from "@/lib/store";
 import { productSizeGuide, studioProductId } from "@/lib/featured-products";
 import { SavePiece } from "@/components/saved-edit";
+import SizeStockSummary from "@/components/size-stock-summary";
 import styles from "./concierge.module.css";
 
 const suggestions = ["Sage hoodie under £150", "Court outfit under £200", "Men's golf polo size M", "Training pieces in stock"];
 const occasionNames: Record<string,string> = { everyday:"Everyday / city", court:"Court / tennis", golf:"Golf / clubhouse", training:"Training", layers:"Layering" };
 const departmentNames: Record<string,string> = { men:"Men", women:"Women", sport:"Sport" };
 
-function Piece({ piece }: { piece: StylePiece }) {
+function Piece({ piece, selected }: { piece: StylePiece; selected?:string }) {
   const { design, price, availability } = piece;
   return <article className={styles.piece}>
-    <Link className={styles.photo} href={`/products/${design.slug}`}><Image src={design.image} alt={design.title} fill sizes="(max-width:560px) 100vw, (max-width:1050px) 50vw, 30vw" unoptimized/></Link>
+    <Link className={styles.photo} href={productChoiceLink(design.slug,selected&&design.sizes.includes(selected)?selected:undefined)}><Image src={design.image} alt={design.title} fill sizes="(max-width:560px) 100vw, (max-width:1050px) 50vw, 30vw" unoptimized/></Link>
     <p className={styles.kicker}>{design.colour} / {design.category}</p>
-    <h3><Link href={`/products/${design.slug}`}>{design.title}</Link></h3><p>{design.material}</p>
-    <strong>{price === null ? "Price not verified" : formatGBP(price)}</strong><p>{availabilityLabels[availability]}</p>
+    <h3><Link href={productChoiceLink(design.slug,selected&&design.sizes.includes(selected)?selected:undefined)}>{design.title}</Link></h3><p>{design.material}</p>
+    <strong>{price === null ? "Price not verified" : formatGBP(price)}</strong><p>{availabilityLabels[availability]}</p><SizeStockSummary piece={piece} selected={selected}/>
     <div className={styles.links}><Link href={productSizeGuide(design)}>Size guide</Link><Link href={`/try-on?product=${encodeURIComponent(studioProductId(design.slug, design.productId))}&colour=${encodeURIComponent(design.colour)}`}>Try on ↗</Link></div>
-    <SavePiece slug={design.slug}/><Link className={styles.action} href={`/products/${design.slug}`}>Choose piece ↗</Link>
+    <SavePiece slug={design.slug}/><Link className={styles.action} href={productChoiceLink(design.slug,selected&&design.sizes.includes(selected)?selected:undefined)}>Choose piece ↗</Link>
   </article>;
 }
 
@@ -98,9 +99,9 @@ export default function Concierge({ pieces, live, providers }: { pieces: StylePi
             <label>Design size<select value={draft.size} onChange={e=>update("size",e.target.value as ConciergeBrief["size"])}>{briefSizes.map(v=><option key={v} value={v}>{v||"Any size"}</option>)}</select></label>
             <label>{draft.mode==="looks"?"Combined garment budget (£)":"Maximum unit price (£)"}<input type="number" inputMode="decimal" min="0" max="10000" step=".01" value={budget} onChange={e=>setBudget(e.target.value)} placeholder="No maximum"/></label>
             <label className={styles.wide}>Garment / material keywords<input value={draft.query} maxLength={100} onChange={e=>update("query",e.target.value)} placeholder="e.g. polo cotton"/></label>
-            <label className={styles.check+" "+styles.wide}><input type="checkbox" checked={draft.inStockOnly} onChange={e=>update("inStockOnly",e.target.checked)}/> Only products with positive tracked stock</label>
+            <label className={styles.check+" "+styles.wide}><input type="checkbox" checked={draft.inStockOnly} onChange={e=>update("inStockOnly",e.target.checked)}/> Only confirmed stock</label>
           </div>
-          <p className={styles.note}>{draft.mode==="looks"?"In a look, every garment must match the collection and stock filter; colour, size and keywords must match at least one garment together.":"Filters apply together to each piece."} Design size is not size-level stock. Delivery is excluded.</p>
+          <p className={styles.note}>{draft.mode==="looks"?"In a look, every garment must match the collection and stock filter; colour, size and keywords must match at least one garment together.":"Filters apply together to each piece."} If a size is selected, confirmed stock requires a verified positive size count on the matching garment. Other garments in a look still need individual size checks. Delivery is excluded.</p>
           <div className={styles.buttons}><button className={styles.action} type="button" onClick={apply}>Show my edit</button><button className={styles.secondary} type="button" onClick={reset}>Start again</button></div>
         </fieldset>
       </section>
@@ -108,7 +109,7 @@ export default function Concierge({ pieces, live, providers }: { pieces: StylePi
         <div className={styles.resultHead}><p className={styles.kicker}>03 / Your selection</p><h2 aria-live="polite">{result? `${result.total} ${result.mode==="looks"?"looks":"pieces"} found`:"Your edit begins here."}</h2><p>{live?"Catalogue checked when this page opened. Confirm price and availability on each product page.":"Live catalogue unavailable. Editorial pieces may be shown without verified prices or stock; budget and tracked-stock filters exclude them."} <Link href="/concierge">Refresh catalogue ↗</Link></p></div>
         {!result ? <div className={styles.empty}><p>Choose a suggested brief or set the preferences yourself. Review the choices and show your edit.</p><Link href="/stylist">Browse all pieces ↗</Link></div> : result.total===0 ? <div className={styles.empty}><h3>No matching selection.</h3><p>Adjust the reviewed preferences. Unavailable prices are never treated as meeting a budget.</p><Link href="/looks">Explore curated looks ↗</Link></div> : <>
           {result.total > (result.mode==="looks"?result.looks.length:result.items.length) && <p className={styles.note}>Showing the first matching selections. Refine your preferences or use Advanced filters to see more.</p>}
-          {result.mode==="pieces"?<div className={styles.grid}>{result.items.map(piece=><Piece key={piece.design.slug} piece={piece}/>)}</div>:<div className={styles.looks}>{result.looks.map(look=><section key={look.definition.id} className={styles.look}><h3>{look.definition.title}</h3><p>{look.definition.note}</p><strong>{look.total===null?"Combined price not verified":formatGBP(look.total)+" combined garment price"}</strong><Link className={styles.secondary} href={`/compare?${new URLSearchParams(look.pieces.map(({design})=>["piece",design.slug])).toString()}`}>Compare garments ↗</Link><div className={styles.grid}>{look.pieces.map(piece=><Piece key={piece.design.slug} piece={piece}/>)}</div></section>)}</div>}
+          {result.mode==="pieces"?<div className={styles.grid}>{result.items.map(piece=><Piece key={piece.design.slug} piece={piece} selected={applied?.size||undefined}/>)}</div>:<div className={styles.looks}>{result.looks.map(look=><section key={look.definition.id} className={styles.look}><h3>{look.definition.title}</h3><p>{look.definition.note}</p><strong>{look.total===null?"Combined price not verified":formatGBP(look.total)+" combined garment price"}</strong><Link className={styles.secondary} href={`/compare?${new URLSearchParams(look.pieces.map(({design})=>["piece",design.slug])).toString()}`}>Compare garments ↗</Link><div className={styles.grid}>{look.pieces.map(piece=><Piece key={piece.design.slug} piece={piece} selected={applied?.size&&piece.design.sizes.includes(applied.size)?applied.size:undefined}/>)}</div></section>)}</div>}
         </>}
         <p className={styles.note}>No automated purchases, fit guarantees or inventory reservations. Choose and order each garment through its product page.</p>
       </section>

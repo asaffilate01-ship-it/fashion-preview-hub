@@ -8,7 +8,7 @@ import { featuredProducts, productSizeGuide } from "@/lib/featured-products";
 import { rateLimitResponse } from "@/lib/rate-limit";
 import { briefSchema } from "@/lib/concierge-brief";
 import { discoverConcierge } from "@/lib/concierge-discovery";
-import { stylePieces, filterStylePieces, comparisonSlugs, styleOccasions, styleSorts, catalogueSearchTerms, catalogueSearchScore, designSearchFields, type StylePiece } from "@/lib/style-discovery";
+import { stylePieces, filterStylePieces, comparisonSlugs, styleOccasions, styleSorts, catalogueSearchTerms, catalogueSearchScore, designSearchFields, sizeStockSnapshot, stockScope, sizeStockState, verifiedSizeStock, type StylePiece } from "@/lib/style-discovery";
 
 export const dynamic = "force-dynamic";
 
@@ -20,15 +20,16 @@ export async function POST(request: Request) {
 
   const server = new McpServer({ name: "kalethon-catalogue", version: "1.0.0" });
   server.registerTool("search_catalogue", {
-    description: "Search published KALËTHON merchandise by name, SKU, colour or material. Availability applies to the whole product. Listed sizes describe the design. Stock is pooled across sizes.",
+    description: "Search published KALËTHON merchandise by name, SKU, colour or material. Optional size and confirmed-stock filters use verified size records where present. Pooled stock cannot prove size availability.",
     inputSchema: {
       query: z.string().trim().min(1).max(100),
       limit: z.number().int().min(1).max(20).default(8),
-      inStockOnly: z.boolean().optional().describe("Only return tracked products with positive available stock."),
+      size: z.string().trim().min(1).max(16).optional().describe("A design size. With inStockOnly, requires verified positive stock in that exact size."),
+      inStockOnly: z.boolean().optional().describe("Only return positive tracked stock; with size, require verified size stock."),
       maxPricePence: z.number().int().nonnegative().optional().describe("Inclusive maximum unit price in GBP pence."),
     },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
-  }, async ({ query, limit, inStockOnly, maxPricePence }) => {
+  }, async ({ query, limit, inStockOnly, maxPricePence, size }) => {
     try {
       const products = await getPublishedCatalogue({ seed: false });
       const designs = new Map(featuredProducts.map((piece) => [piece.sku, piece]));
@@ -38,16 +39,23 @@ export async function POST(request: Request) {
         if (inStockOnly && (!product.tracked || !Number.isSafeInteger(product.available) || product.available <= 0)) return [];
         if (!Number.isSafeInteger(product.price) || product.price < 0 || (maxPricePence !== undefined && product.price > maxPricePence)) return [];
         const piece = designs.get(product.sku);
+        if(size){if(!piece||!piece.sizes.some(label=>label.toLowerCase()===size.toLowerCase()))return [];
+          const counts=verifiedSizeStock(piece,product);
+          const label=piece.sizes.find(s=>s.toLowerCase()===size.toLowerCase())!;
+          if(inStockOnly&&(!counts||counts[label]<=0))return [];
+        }
         const score = catalogueSearchScore(query, product.name, [product.category, product.productType, product.description, product.sku, ...(piece ? designSearchFields(piece) : [])]);
         return score >= 0 ? [{product,score}] : [];
       }).sort((a,b)=>b.score-a.score);
       const items = matches.slice(0, limit).map(({product}) => {
         const piece = designs.get(product.sku);
+        const snapshot=piece?stylePieces([piece],[product])[0]:undefined;
         return {
           name: product.name, sku: product.sku, currency: "GBP", priceMinorUnits: product.price,
           availability: product.tracked ? (product.available > 0 ? "in_stock" : "out_of_stock") : "untracked",
           designSizes: piece?.sizes, colour: piece?.colour, material: piece?.material,
-          availabilityScope: "product-level; individual size stock is not verified",
+          availabilityScope: snapshot?stockScope(snapshot):"Product-level stock only; individual size availability is unverified",
+          ...(snapshot?{sizeStock:sizeStockSnapshot(snapshot),...(size?{selectedSizeStock:sizeStockState(snapshot,size)}:{})}:{}),
           sizeGuideUrl: piece ? new URL(productSizeGuide(piece), "https://kalethon.com").href : undefined,
           productUrl: piece ? `https://kalethon.com/products/${piece.slug}` : `https://kalethon.com/#product-${encodeURIComponent(product.id)}`,
         };
@@ -69,15 +77,15 @@ export async function POST(request: Request) {
       ...measurements, guideUrl: new URL(guidePath, "https://kalethon.com").href,
     }) }] };
   });
-  const describePiece = ({ design, price, availability }: StylePiece) => ({
+  const describePiece = (piece:StylePiece) => {const {design,price,availability}=piece;return ({
     slug: design.slug, sku: design.sku, name: design.title, colour: design.colour, material: design.material,
-    currency: "GBP", priceMinorUnits: price, availability, availabilityScope: "product-level; size-level stock is not verified",
+    currency: "GBP", priceMinorUnits: price, availability, availabilityScope: stockScope(piece), sizeStock:sizeStockSnapshot(piece),
     designSizes: design.sizes, finish: design.finish, productUrl: `https://kalethon.com/products/${design.slug}`,
     sizeGuideUrl: new URL(productSizeGuide(design), "https://kalethon.com").href,
-  });
+  });};
   const unavailable = () => ({ isError: true as const, content: [{ type: "text" as const, text: "The live catalogue is unavailable. Prices and availability could not be verified." }] });
   server.registerTool("find_style_pieces", {
-    description: "Find published KALËTHON designs for a shopping brief using factual filters. Returns exact catalogue links, unit prices and product-level stock. Design sizes are not size-level availability. No orders or customer data.",
+    description: "Find published KALËTHON designs for a shopping brief using factual filters. Returns catalogue links, unit prices and separate product/size availability. With size and inStockOnly, only verified positive stock for that size matches. No orders or customer data.",
     inputSchema: {
       query: z.string().trim().max(100).optional(),
       department: z.enum(["men", "women", "sport"]).optional(),
@@ -98,7 +106,7 @@ export async function POST(request: Request) {
     } catch { return unavailable(); }
   });
   server.registerTool("compare_style_pieces", {
-    description: "Compare two or three distinct published product slugs from KALËTHON. Does not imply exact fit or size-level stock. Read only.",
+    description: "Compare two or three distinct published product slugs from KALËTHON. Reports verified size snapshots when available, otherwise unverified. No exact fit or reservation claim. Read only.",
     inputSchema: { slugs: z.array(z.string().regex(/^[a-z0-9-]{1,80}$/)).min(2).max(3) },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   }, async ({ slugs }) => {
@@ -147,7 +155,7 @@ export async function POST(request: Request) {
     } catch { return unavailable(); }
   });
   server.registerTool("discover_style_brief", {
-    description: "Match a reviewed shopping brief to real published KALËTHON garments or curated looks. Empty preferences mean any. Budget is a unit price for pieces and combined garment price for looks. For looks every garment must match the collection and stock, and at least one garment must match colour, size and keywords together. No personal data, order or payment actions.",
+    description: "Match a reviewed shopping brief to real published KALËTHON garments or curated looks. Empty preferences mean any. Budget is a unit price for pieces and combined garment price for looks. For looks every garment must match the collection and stock, and at least one garment must match colour, size and keywords together; when confirmed stock is requested, that matching size must be verified. No personal data, order or payment actions.",
     inputSchema: briefSchema.shape,
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   }, async (input) => {

@@ -20,6 +20,7 @@ export default function manifest(): MetadataRoute.Manifest {
     shortcuts: [
       { name: "Shop KALËTHON", short_name: "Shop", url: "/#pieces", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
       { name: "Sports goods", short_name: "Equipment", url: "/collections/equipment", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
+      { name: "Studio collection", short_name: "Studio", url: "/collections/studio", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
       { name: "Virtual viewing room", short_name: "Try on", url: "/try-on", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
     ],
   };

@@ -20,9 +20,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   };
 }
 
-export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function ProductPage({ params,searchParams }: { params: Promise<{ slug: string }>;searchParams?:Promise<{size?:string|string[]}> }) {
   const { slug } = await params;
   const product = getFeaturedProduct(slug);
   if (!product) notFound();
-  return <main style={{ minHeight: "100vh", background: "#f7f5f0" }}><SiteNavigation/><ProductDetailClient key={product.sku} product={product}/></main>;
+  const requested=(await searchParams)?.size;
+  const initialSize=typeof requested==="string"&&product.sizes.includes(requested)?requested:"";
+  return <main style={{ minHeight: "100vh", background: "#f7f5f0" }}><SiteNavigation/><ProductDetailClient key={product.sku+"|"+initialSize} product={product} initialSize={initialSize}/></main>;
 }
