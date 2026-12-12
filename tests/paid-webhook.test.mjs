@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import {BodyTooLargeError,readBoundedText} from "../lib/bounded-json.ts";
 
 test("signed checkout events include later line items and reuse receipt keys for the same session", async () => {
   const sessionId = "cs_test_paginated123";
@@ -33,6 +34,7 @@ test("signed checkout events include later line items and reuse receipt keys for
   const dependencies = {
     "@/lib/stripe-connection": { stripeConnection: () => ({ endpoint: "https://api.stripe.com/v1/checkout/sessions", headers: {} }) },
     "next/server": { NextResponse: Response },
+    "@/lib/bounded-json":{BodyTooLargeError,readBoundedText},
     "@/db/commerce": { releaseCheckoutStock: (id) => releases.push(id), recordPaidStripeOrder: (_id, _type, session) => { orders.push(session.line_items.data); return "KAL-00000042"; } },
   };
   const env = { STRIPE_SECRET_KEY: "test", STRIPE_WEBHOOK_SECRET: "test", RESEND_API_KEY: "test", ORDER_EMAIL_FROM: "orders@example.test" };
@@ -50,4 +52,18 @@ test("signed checkout events include later line items and reuse receipt keys for
   assert.deepEqual(releases, [sessionId, sessionId]);
   assert.deepEqual(receipts.slice(0, 2), receipts.slice(2));
   assert.equal(new Set(receipts).size, 2);
+});
+
+test("signed malformed, oversized and mismatched session requests never write orders",async()=>{
+ const source=readFileSync(new URL("../app/api/stripe/webhook/route.ts",import.meta.url),"utf8");
+ const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ let writes=0,calls=0;const route={},env={STRIPE_WEBHOOK_SECRET:"secret"};
+ const deps={"next/server":{NextResponse:Response},"@/lib/bounded-json":{BodyTooLargeError,readBoundedText},"@/lib/stripe-connection":{stripeConnection:()=>({endpoint:"https://api.stripe.com/v1/checkout/sessions",headers:{}})},"@/db/commerce":{recordPaidStripeOrder:()=>{writes++;},releaseCheckoutStock:()=>{writes++;}}};
+ new Function("require","exports","fetch","process",js)(key=>deps[key],route,async()=>{calls++;return Response.json({id:"cs_test_wrong",payment_status:"paid"});},{env});
+ const signed=body=>{const t=Math.floor(Date.now()/1000);return new Request("https://example.test/api/stripe/webhook",{method:"POST",body,headers:{"stripe-signature":"t="+t+",v1="+createHmac("sha256",env.STRIPE_WEBHOOK_SECRET).update(t+"."+body).digest("hex")}});};
+ assert.equal((await route.POST(signed("not json"))).status,400);
+ assert.equal((await route.POST(signed("x".repeat(1048577)))).status,413);
+ assert.equal((await route.POST(signed(JSON.stringify({id:"evt_1",type:"checkout.session.completed",data:{object:{id:"invalid"}}})))).status,400);
+ assert.equal((await route.POST(signed(JSON.stringify({id:"evt_2",type:"checkout.session.completed",data:{object:{id:"cs_test_order1"}}})))).status,502);
+ assert.equal(writes,0);assert.equal(calls,1);
 });

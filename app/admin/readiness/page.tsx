@@ -23,6 +23,6 @@ export default async function ReadinessPage() {
     </section>
     <p className={styles.notice}>No secrets, personal data, writes, payments or paid AI calls. Reload this page to refresh. Always complete manual end-to-end checks before accepting real orders.</p>
     <section className={styles.grid} aria-label="Integration checks">{checks.map(check=><article key={check.name} className={styles.check}><div className={styles.checkHead}><h2>{check.name}</h2><span data-state={check.state} className={styles.status}>{labels[check.state]}</span></div><p>{check.detail}</p></article>)}</section>
-    <footer className={styles.footer}><Link href="/admin">Manage commerce ↗</Link><Link href="/admin/divisions">Division operations ↗</Link><Link href="/admin/specifications">Manufacturing specifications ↗</Link><Link href="/admin/size-stock">Prepare size stock ↗</Link><Link href="/concierge">Open Style Concierge ↗</Link><Link href="/contact">Customer contact page ↗</Link></footer>
+    <footer className={styles.footer}><Link href="/admin">Manage commerce ↗</Link><Link href="/admin/divisions">Division operations ↗</Link><Link href="/admin/refund-review">Provider refund review ↗</Link><Link href="/admin/specifications">Manufacturing specifications ↗</Link><Link href="/admin/size-stock">Prepare size stock ↗</Link><Link href="/concierge">Open Style Concierge ↗</Link><Link href="/contact">Customer contact page ↗</Link></footer>
   </main>;
 }
