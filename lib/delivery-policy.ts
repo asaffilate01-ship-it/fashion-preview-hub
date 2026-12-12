@@ -33,3 +33,20 @@ export function applyDeliveryPolicy(form:URLSearchParams,policy:DeliveryPolicy,c
   if(policy.tax!=="manual")form.set("automatic_tax[enabled]","true");
   return true;
 }
+
+export type MarketStatus="configured"|"legacy"|"not-configured"|"unavailable";
+/** Public configuration summary, not a provider quote or a checkout health check. */
+export function deliveryMarketStatus(policy:DeliveryPolicy,code:string):MarketStatus{
+ if(policy.mode==="blocked")return "unavailable";
+ if(policy.mode==="managed")return Object.hasOwn(policy.rates,code)?"configured":"not-configured";
+ return (legacyCountries as readonly string[]).includes(code)?"legacy":"not-configured";
+}
+export const marketStatusLabels:Record<MarketStatus,string>={
+ configured:"Delivery settings configured",
+ legacy:"Address selection only",
+ "not-configured":"Enquire before ordering",
+ unavailable:"Delivery settings unavailable"
+};
+export function publicDeliveryMarkets(policy:DeliveryPolicy){
+ return Object.keys(marketNames).sort((a,b)=>marketNames[a].localeCompare(marketNames[b])).map(code=>({code,label:marketNames[code],status:deliveryMarketStatus(policy,code)})).filter(m=>m.status==="configured"||m.status==="legacy");
+}
