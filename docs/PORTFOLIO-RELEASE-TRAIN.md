@@ -44,3 +44,6 @@ Global D1 daily AI admission limits (P0/P1/P8), explicit paid-preview activation
 
 ## Sixth foundation batch
 Controlled single-receipt stock posting (P2/P4): verified size rows, independently counted full receipt, current approved procurement and inspection evidence, atomic duplicate/reservation guards and movement ledger. Maintenance disabled by default; apply migration and verify real evidence and recall procedure before use. See [receipt stock release](RECEIPT-STOCK-RELEASE.md).
+
+## Partner handover batch
+Signed and idempotent, division-scoped non-personal trade intake and independent staff review (P9/P10/P12); explicit migration and partner consent/consumer verification required. See [trade API](PARTNER-TRADE-API.md).

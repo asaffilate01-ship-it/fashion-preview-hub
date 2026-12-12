@@ -24,6 +24,6 @@ export default async function DivisionOperations(){
  {d.mode!=="catalogue"&&<p>Concepts and custom work require approved specifications, sample evidence and separate commercial release.</p>}
  <Link href={"/divisions#"+d.id}>Public division ↗</Link><Link href="/admin/specifications/release">SKU evidence preflight ↗</Link></article>;
  })}</section>
- <footer className={styles.footer}><Link href="/admin/readiness">Release readiness</Link><Link href="/admin/specifications">Manufacturing</Link><Link href="/admin/size-stock">Stock reconciliation</Link><Link href="/divisions">Public division hub</Link></footer>
+ <footer className={styles.footer}><Link href="/admin/readiness">Release readiness</Link><Link href="/admin/partner-trade">Partner enquiries</Link><Link href="/admin/specifications">Manufacturing</Link><Link href="/admin/size-stock">Stock reconciliation</Link><Link href="/divisions">Public division hub</Link></footer>
  </main>;
 }

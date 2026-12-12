@@ -1,6 +1,6 @@
-// Read-only partner API. Credentials are high-entropy bearer tokens; configuration stores SHA-256 digests only.
+// Scoped partner API. Credentials are high-entropy bearer tokens; configuration stores SHA-256 digests only.
 import { divisions } from "./kalethon-divisions";
-export const partnerScopes=["catalogue:read","availability:read"] as const;
+export const partnerScopes=["catalogue:read","availability:read","trade:request"] as const;
 export type PartnerScope=(typeof partnerScopes)[number];
 type Partner={id:string;digest:string;scopes:PartnerScope[];divisions:string[]};
 export type PartnerAccess={ok:true;clientId:string;divisions:readonly string[]}|{ok:false;status:401|403|503};
