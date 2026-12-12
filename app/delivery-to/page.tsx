@@ -1,62 +1,24 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { regions, regionGroups } from "@/lib/regions";
+import { deliveryPolicy,deliveryMarketStatus,marketStatusLabels,publicDeliveryMarkets } from "@/lib/delivery-policy";
 import SocialLinks from "@/components/social-links";
-import BagLink from "@/components/bag-link";
-
-export const metadata: Metadata = {
-  title: "Where We Deliver | UK, Europe, USA & UAE",
-  description: "KALËTHON premium British sport-to-city clothing ships across the UK, all of Europe, key US cities and the UAE. Find delivery times, duties and local sizing guidance.",
-  keywords: ["British sportswear delivery", "sportswear UK Europe USA UAE", "premium sportswear shipping", "tennis clothing international delivery"],
-  alternates: { canonical: "/delivery-to" },
-  openGraph: {
-    title: "Where KALËTHON Delivers | UK, Europe, USA & UAE",
-    description: "Delivery times, duties and local guidance for KALËTHON across the UK, Europe, the United States and the UAE.",
-    url: "/delivery-to",
-    images: ["/og.jpg"],
-  },
-};
-
-const structuredData = {
-  "@context": "https://schema.org",
-  "@type": "CollectionPage",
-  name: "Where KALËTHON delivers",
-  url: "https://kalethon.com/delivery-to",
-  description: "KALËTHON delivery markets across the United Kingdom, Europe, the United States and the United Arab Emirates.",
-  mainEntity: {
-    "@type": "ItemList",
-    itemListElement: regions.map((region, index) => ({
-      "@type": "ListItem",
-      position: index + 1,
-      name: region.name,
-      url: `https://kalethon.com/delivery-to/${region.slug}`,
-    })),
-  },
-};
-
-export default function DeliveryHub() {
-  return <main className="legal-page">
-    <header className="journal-header"><Link className="journal-brand" href="/">KALËTHON</Link><nav><Link href="/#pieces">Shop</Link><Link href="/try-on">Virtual try-on</Link><Link href="/measurements">Measurements</Link><BagLink /></nav></header>
-    <section className="legal-index">
-      <p className="eyebrow">Delivery / Markets</p>
-      <h1>Made in Britain.<br /><em>Worn everywhere.</em></h1>
-      <p>KALËTHON ships from the United Kingdom to all of Europe, the United States and the United Arab Emirates. Choose your market for delivery times, duties and local wear notes.</p>
-      {regionGroups.map((group) => {
-        const list = regions.filter((region) => region.market === group.market);
-        if (!list.length) return null;
-        return <div key={group.market}>
-          <h2 className="eyebrow" style={{ marginTop: "2.5rem" }}>{group.label}</h2>
-          <div className="legal-grid">
-            {list.map((region, index) => <Link href={`/delivery-to/${region.slug}`} key={region.slug}>
-              <span>{String(index + 1).padStart(2, "0")}</span>
-              <h2>{region.name}</h2>
-              <p>{region.delivery}.</p>
-            </Link>)}
-          </div>
-        </div>;
-      })}
-    </section>
-    <footer className="journal-footer"><Link href="/">KALËTHON</Link><p>Poise in motion.</p><SocialLinks /></footer>
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
-  </main>;
+import SiteNavigation from "@/components/site-navigation";
+import styles from "./delivery.module.css";
+export const dynamic="force-dynamic";
+export const metadata:Metadata={title:"Delivery markets and international sizing",description:"Explore KALËTHON market guides, current delivery configuration and international sizing. Confirm services, charges and timing before ordering.",alternates:{canonical:"/delivery-to"},openGraph:{title:"KALËTHON / Delivery markets",description:"Market guides and current delivery configuration.",url:"/delivery-to",images:["/og.jpg"]}};
+export default function DeliveryHub(){
+ const policy=deliveryPolicy(process.env),markets=publicDeliveryMarkets(policy);
+ const additional=markets.filter(m=>!regions.some(r=>r.countryCode===m.code));
+ return <main className={styles.page}><SiteNavigation/><div className={styles.shell}>
+ <header className={styles.hero}><p className={styles.kicker}>KALËTHON / Client services</p><h1>Beyond <em>borders.</em></h1><p>Discover our market guides and international sizing. Delivery availability depends on the destination and the current checkout configuration.</p></header>
+ <section className={styles.status} aria-label="Current delivery configuration"><h2>{policy.mode==="managed"?"Configured destinations":policy.mode==="legacy"?"Address selection only":"Delivery configuration unavailable"}</h2>
+ <p>{policy.mode==="managed"?"Delivery-rate settings exist for the destinations below. The provider, charges and delivery timing must still be confirmed before you pay.":policy.mode==="legacy"?"Some delivery addresses may be selectable at checkout, but shipping service, charges and timing are not verified here. Contact client services before ordering.":"Delivery settings could not be confirmed. Contact client services for assistance."}</p>
+ {markets.length>0&&<ul className={styles.markets}>{markets.map(m=><li key={m.code}>{m.label}</li>)}</ul>}
+ <nav className={styles.links} aria-label="Delivery assistance"><Link href="/contact">Discuss your delivery ↗</Link><Link href="/bag">Review your bag ↗</Link><Link href="/legal/delivery">Delivery policy ↗</Link><Link href="/measurements">International size guide ↗</Link></nav>
+ </section>
+ <section aria-label="Editorial market guides"><div className={styles.sectionHeading}><h2>Explore market guides.</h2><p>These are regional style and sizing guides, not guaranteed delivery offers.</p></div>
+ {regionGroups.map(g=><section key={g.market} className={styles.group}><h3>{g.label}</h3><div className={styles.grid}>{regions.filter(r=>r.market===g.market).map(r=><Link key={r.slug} href={"/delivery-to/"+r.slug}><span className={styles.kicker}>{marketStatusLabels[deliveryMarketStatus(policy,r.countryCode)]}</span><strong>{r.name}</strong><span>Market guide ↗</span></Link>)}</div></section>)}
+ {additional.length>0&&<section className={styles.group}><h3>Other configured or selectable destinations</h3><div className={styles.grid}>{additional.map(m=><Link key={m.code} href="/contact"><span className={styles.kicker}>{marketStatusLabels[m.status]}</span><strong>{m.label}</strong><span>Ask client services ↗</span></Link>)}</div></section>}
+ </section></div><footer className="journal-footer"><Link href="/">KALËTHON</Link><p>Poise in motion.</p><SocialLinks/></footer></main>;
 }

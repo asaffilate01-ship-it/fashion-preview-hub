@@ -1,6 +1,7 @@
 export type Region = {
   slug: string;
   name: string;
+  countryCode: string;
   market: "United States" | "United Kingdom" | "Europe" | "Middle East";
   currency: string;
   delivery: string;
@@ -20,11 +21,12 @@ const usCity = (
 ): Region => ({
   slug,
   name,
+  countryCode: "US",
   market: "United States",
-  currency: "USD at checkout conversion, priced in GBP",
-  delivery: "Tracked express from the UK, typically 3–5 working days",
-  duties: "US import duties and sales tax are shown or settled at delivery",
-  intro: `Premium British sport-to-city clothing delivered to ${name}. KALËTHON polos, hoodies, shorts and warm-up layers are made in considered standard colourways with international sizing and a private virtual try-on, so you can order from ${name} with confidence.`,
+  currency: "Garment prices are listed in GBP. Any currency conversion depends on the payment provider or card issuer",
+  delivery: "Confirm current delivery services, charges and estimated timing before ordering",
+  duties: "Import charges may apply; confirm what is included in the final total",
+  intro: `Explore KALËTHON sport-to-city clothing for ${name}, with international sizing, considered colourways and a private virtual viewing room.`,
   scene,
   clubs,
   keywords: [
@@ -38,14 +40,16 @@ const usCity = (
   ],
 });
 
+const euCodes:Record<string,string>={"ireland":"IE","france":"FR","germany":"DE","spain":"ES","italy":"IT","netherlands":"NL","belgium":"BE","portugal":"PT","austria":"AT","sweden":"SE","denmark":"DK","finland":"FI","poland":"PL","czechia":"CZ","greece":"GR","luxembourg":"LU","croatia":"HR","slovenia":"SI","slovakia":"SK","hungary":"HU","romania":"RO","bulgaria":"BG","estonia":"EE","latvia":"LV","lithuania":"LT","cyprus":"CY","malta":"MT"};
 const euCountry = (slug: string, name: string, city: string, sport: string): Region => ({
   slug,
   name,
+  countryCode: euCodes[slug],
   market: "Europe",
-  currency: "EUR at checkout conversion, priced in GBP",
-  delivery: "Tracked European delivery from the UK, typically 3–6 working days",
-  duties: "EU import VAT and duties may apply on arrival unless stated at checkout",
-  intro: `Premium British sport-to-city clothing delivered across ${name}. From ${city} courts and clubs to everyday city wear, KALËTHON garments arrive in finished standard colourways with EU-friendly international sizing and a private virtual try-on.`,
+  currency: "Garment prices are listed in GBP. Any currency conversion depends on the payment provider or card issuer",
+  delivery: "Confirm current delivery services, charges and estimated timing before ordering",
+  duties: "Import charges may apply; confirm what is included in the final total",
+  intro: `Explore KALËTHON sport-to-city clothing for ${name}, from ${city} courts and clubs to city wear, with international sizing and a private virtual viewing room.`,
   scene: `${sport} is the natural home for KALËTHON in ${name}, and every piece is cut to move from the club to the street without changing.`,
   clubs: [city],
   keywords: [
@@ -69,11 +73,12 @@ export const regions: Region[] = [
   {
     slug: "united-kingdom",
     name: "United Kingdom",
+    countryCode: "GB",
     market: "United Kingdom",
-    currency: "GBP, inclusive of UK VAT",
-    delivery: "Tracked UK delivery, typically 2–3 working days",
-    duties: "No import duties — prices include UK VAT",
-    intro: "KALËTHON is a British sport-to-city clothing label shipping across the whole of the United Kingdom — England, Scotland, Wales and Northern Ireland. Polos, hoodies, shorts and warm-up layers in finished standard colourways, with international sizing and a private virtual try-on.",
+    currency: "Garment prices are listed in GBP; confirm the final total before payment",
+    delivery: "Confirm current delivery services, charges and estimated timing before ordering",
+    duties: "Confirm applicable taxes and delivery charges before paying",
+    intro: "Explore KALËTHON sport-to-city clothing in the United Kingdom — polos, hoodies, shorts and warm-up layers, with international sizing and a private virtual viewing room.",
     scene: "Grass, clay and indoor seasons, links golf, padel courts and long city weeks: the range is built to hold up across all of it.",
     clubs: ["London", "Manchester", "Birmingham", "Edinburgh", "Glasgow", "Leeds", "Bristol", "Cardiff", "Belfast", "Brighton"],
     keywords: [
@@ -116,11 +121,12 @@ export const regions: Region[] = [
   {
     slug: "united-arab-emirates",
     name: "United Arab Emirates",
+    countryCode: "AE",
     market: "Middle East",
-    currency: "AED at checkout conversion, priced in GBP",
-    delivery: "Tracked express to Dubai, Abu Dhabi and Sharjah, typically 3–5 working days",
-    duties: "UAE customs duty and VAT may apply on arrival unless stated at checkout",
-    intro: "Premium British sport-to-city clothing delivered across the United Arab Emirates. KALËTHON offers breathable piqué polos, longer-length and covered options, and quick-drying woven shorts suited to Gulf heat and air-conditioned clubs.",
+    currency: "Garment prices are listed in GBP. Any currency conversion depends on the payment provider or card issuer",
+    delivery: "Confirm current delivery services, charges and estimated timing before ordering",
+    duties: "Import charges may apply; confirm what is included in the final total",
+    intro: "Explore KALËTHON sport-to-city clothing for the United Arab Emirates, with considered colourways, international sizing and a private virtual viewing room.",
     scene: "Padel across Dubai, tennis and golf in Abu Dhabi, and a wardrobe that stays composed between the club, the office and dinner.",
     clubs: ["Dubai", "Abu Dhabi", "Sharjah", "Dubai Marina", "Downtown Dubai"],
     keywords: [

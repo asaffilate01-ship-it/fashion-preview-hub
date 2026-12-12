@@ -117,7 +117,7 @@ function WordmarkOverlay() {
 export default function Home() {
   return (
     <main>
-      <div className="announcement">Complimentary UK delivery on orders over £150</div>
+      <div className="announcement"><Link href="/delivery-to">International delivery information &amp; size guidance ↗</Link></div>
 
       <SiteNavigation home />
 
