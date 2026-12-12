@@ -41,3 +41,6 @@ Private account edit and launch preference register (P6/P11), account-first mobi
 
 ## Fifth foundation batch
 Global D1 daily AI admission limits (P0/P1/P8), explicit paid-preview activation, safe fallback and read-only readiness diagnostics. Explicit migration and live provider verification remain required.
+
+## Sixth foundation batch
+Controlled single-receipt stock posting (P2/P4): verified size rows, independently counted full receipt, current approved procurement and inspection evidence, atomic duplicate/reservation guards and movement ledger. Maintenance disabled by default; apply migration and verify real evidence and recall procedure before use. See [receipt stock release](RECEIPT-STOCK-RELEASE.md).
