@@ -32,3 +32,6 @@ Each phase must have tests, reviewed source, rollback, deployment checks and nam
 
 ## Second foundation batch
 Read-only partner API for catalogue and availability (P9/P10) and staff division coverage dashboard (P12). Disabled by default; no external consumer or production credentials have been activated. See [partner contract](PARTNER-CATALOGUE-API.md).
+
+## Third foundation batch
+Internal purchase authorisation register (P4) links reviewed costings to balanced variant breakdowns and independent, revision-guarded decisions. Explicit migration and further supplier issuance and warehouse lot release remain required. See [purchase authorisations](PURCHASE-AUTHORISATIONS.md).
