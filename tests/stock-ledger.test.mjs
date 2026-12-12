@@ -248,3 +248,53 @@ test("verified size conversion preserves stock, blocks stale plans and isolates 
     sql.close();
   }
 });
+
+test("new products are drafts; existing identity and stale catalogue writes are blocked",async()=>{
+ const {sql,commerce}=commerceFixture();
+ try{
+  await commerce.seedCommerceCatalogue();
+  const product=(await commerce.getCommerceOverview(["products"])).products.find(p=>p.sku==="KAL-POLO-BONE");
+  await assert.rejects(commerce.saveCommerceProduct({...product,sku:"REPLACED"}),/identity cannot change/);
+  await assert.rejects(commerce.saveCommerceProduct({...product,trackInventory:false}),/identity cannot change/);
+  const draft={...product,id:"",sku:"KAL-NEW-DRAFT",slug:"new-draft",name:"New draft",image:"",active:false};
+  await assert.rejects(commerce.saveCommerceProduct({...draft,active:true}),/remain unpublished/);
+  const id=await commerce.saveCommerceProduct(draft);
+  const saved=(await commerce.getCommerceOverview(["products"])).products.find(p=>p.id===id);
+  assert.equal(saved.active,false);await assert.rejects(commerce.saveCommerceProduct({...saved,active:true}),/remain unpublished/);
+  await commerce.saveCommerceProduct({...product,price:9000});
+  await assert.rejects(commerce.saveCommerceProduct({...product,price:9500}),/changed/);
+  await commerce.archiveCommerceProduct(product.id);
+  const archived=(await commerce.getCommerceOverview(["products"])).products.find(p=>p.id===product.id);
+  await assert.rejects(commerce.saveCommerceProduct({...archived,active:true}),/remain unpublished/);
+ }finally{sql.close();}
+});
+test("late pooled shortage and unknown SKU create fulfilment holds; reconciliation is versioned",async()=>{
+ const {sql,commerce}=commerceFixture();
+ try{
+  await commerce.seedCommerceCatalogue();await commerce.adjustCommerceInventory("inv-court-polo-bone",1);
+  await commerce.recordPaidStripeOrder("late","completed",{id:"late-pool",line_items:{data:[{quantity:3,price:{product:{metadata:{sku:"KAL-POLO-BONE"}}}}]}});
+  const order=(await commerce.getCommerceOverview(["orders"])).orders[0];
+  assert.ok(order.inventoryHoldRevision);assert.equal((await commerce.getOrderPackingDetails(order.id,false)).inventoryHoldRevision,order.inventoryHoldRevision);
+  assert.equal(await commerce.updateCommerceOrder(order.id,"fulfilmentStatus","unfulfilled","shipped",order.fulfilmentRevision,"staff"),false);
+  assert.equal(await commerce.updateCommerceOrder(order.id,"status","new","refunded",order.statusRevision,"staff"),false);
+  assert.equal(await commerce.resolveInventoryHold(order.id,"stale","Reference QC-100; physical stock reviewed","owner"),false);
+  assert.equal(await commerce.resolveInventoryHold(order.id,order.inventoryHoldRevision,"Reference QC-100; physical stock reviewed","owner"),true);
+  assert.equal(await commerce.resolveInventoryHold(order.id,order.inventoryHoldRevision,"Duplicate acknowledgement","owner"),false);
+  assert.equal(await commerce.updateCommerceOrder(order.id,"fulfilmentStatus","unfulfilled","packed",order.fulfilmentRevision,"staff"),true);
+  await commerce.recordPaidStripeOrder("unknown","completed",{id:"unknown-sku",line_items:{data:[{quantity:1,price:{product:{metadata:{sku:"MISSING"}}}}]}});
+  const id=sql.prepare("SELECT id FROM commerce_orders WHERE stripe_session_id='unknown-sku'").get().id;
+  assert.ok((await commerce.getOrderPackingDetails(id)).inventoryHoldRevision);
+ }finally{sql.close();}
+});
+test("enquiry rate limit uses an atomic ten-minute window and ignores expired timestamps",async()=>{
+ const {sql,commerce}=commerceFixture();
+ try{
+  await commerce.seedCommerceCatalogue();
+  const question={customerName:"Example buyer",customerEmail:"Buyer@example.test",subject:"Order support",message:"Please help with my order."};
+  await commerce.createCommerceQuestion(question);
+  sql.prepare("UPDATE commerce_questions SET created_at=?").run(new Date(Date.now()-15*60*1000).toISOString());
+  const result=await Promise.allSettled(Array.from({length:5},()=>commerce.createCommerceQuestion(question)));
+  assert.equal(result.filter(r=>r.status==="fulfilled").length,3);
+  assert.equal(sql.prepare("SELECT COUNT(*) n FROM commerce_questions").get().n,4);
+ }finally{sql.close();}
+});

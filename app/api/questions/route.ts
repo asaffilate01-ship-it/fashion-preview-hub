@@ -8,9 +8,12 @@ export async function POST(request: Request) {
 
   if (!request.headers.get("content-type")?.includes("application/json")) return NextResponse.json({ message: "JSON is required." }, { status: 415 });
   try {
-    const body = await request.json() as Record<string, unknown>;
+    const raw=await request.text();
+    if(raw.length>12000)return NextResponse.json({message:"Enquiry too large."},{status:413});
+    const body=JSON.parse(raw) as Record<string,unknown>;
+    if(!body||typeof body!=="object"||Array.isArray(body))return NextResponse.json({message:"Invalid enquiry."},{status:400});
     if (body.website) return NextResponse.json({ ok: true });
-    if (/^\s*\[ACCOUNT RETURN\]/i.test(String(body.subject??""))) return NextResponse.json({message:"Use your account or select a customer service subject."},{status:400});
+    if (/^\s*\[(?:ACCOUNT RETURN|PRO QUOTE)\]/i.test(String(body.subject??""))) return NextResponse.json({message:"Use your account or select a customer service subject."},{status:400});
     await createCommerceQuestion({
       customerName: String(body.customerName ?? ""),
       customerEmail: String(body.customerEmail ?? ""),
@@ -20,6 +23,10 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ ok: true });
   } catch (error) {
-    return NextResponse.json({ message: error instanceof Error ? error.message : "Your question could not be sent." }, { status: 400 });
+    const message=error instanceof Error?error.message:"";
+    if(message==="Please complete every required field.")return NextResponse.json({message},{status:400});
+    if(message==="Please wait before sending another question.")return NextResponse.json({message},{status:429});
+    if(error instanceof SyntaxError)return NextResponse.json({message:"Invalid enquiry."},{status:400});
+    return NextResponse.json({message:"The enquiry service is temporarily unavailable. Contact hello@kalethon.com."},{status:503});
   }
 }

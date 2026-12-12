@@ -1666,3 +1666,27 @@ footer { padding: 70px 4vw 24px; background: var(--ink); color: #fff; }
 .department-menu a{display:flex;align-items:center;min-height:32px;font-size:13px;line-height:1.4}
 .department-menu a:hover{text-decoration:underline;text-underline-offset:4px}
 @media(max-width:1280px){.department-menu{display:none}}
+
+/* Operational links must remain accessible on mobile, not hidden in the compact header. */
+.admin-topbar{flex-wrap:wrap;padding:16px 0;gap:12px}.admin-topbar>div:last-child{flex-wrap:wrap;max-width:100%}.admin-topbar a,.admin-topbar button{min-height:44px}.admin-editor-notice,.admin-hold-panel{padding:12px;background:#f2eee7;border-left:3px solid #6e1f2d;font-size:13px;line-height:1.55;overflow-wrap:anywhere}.admin-inventory-hold{color:#6e1f2d!important;font-weight:700}.admin-hold-panel{display:grid;gap:8px;margin-bottom:16px}.admin-editor-notice{grid-column:1/-1}.admin-product-editor input[readonly]{background:#eeeae3}.mobile-navigation-sheet{overflow-y:auto;overscroll-behavior:contain;max-height:100dvh}.mobile-navigation-sheet nav a{min-height:44px}.department-menu a{min-height:40px}.admin-page :is(a,button,input,select,textarea):focus-visible{outline:2px solid #6e1f2d;outline-offset:3px}
+@media(max-width:900px){.admin-topbar{min-height:0;align-items:flex-start}.admin-topbar>div:last-child{width:100%;gap:6px}.admin-topbar a{display:inline-flex;min-height:44px;font-size:10px;flex:1 1 auto;text-align:center}.admin-topbar button{width:auto;padding:0 12px;font-size:10px;min-height:44px}.admin-topbar h1{font-size:clamp(23px,5vw,29px)}}
+
+/* Native-like, role-aware operations dock; desktop sidebar is unchanged. */
+.admin-mobile-dock{display:none}
+.admin-mobile-more{background:var(--paper)!important;color:var(--ink);max-height:min(76dvh,560px);overflow:auto;overscroll-behavior:contain;padding:8px 12px calc(16px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0}
+.admin-mobile-more nav{display:grid;gap:6px;padding:0 8px 8px}
+.admin-mobile-more nav button{display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 14px;text-align:left;color:var(--ink);background:var(--bone);border:1px solid var(--stone);font:inherit;font-size:14px}
+.admin-mobile-more nav button[aria-current="page"]{border-color:var(--oxblood);font-weight:700}
+.admin-mobile-more nav svg{width:20px;height:20px}
+.admin-mobile-more button:focus-visible{outline:2px solid var(--oxblood);outline-offset:2px}
+@media(max-width:760px){
+ .admin-mobile-tabs{display:none!important}
+ .admin-mobile-dock{display:flex;align-items:stretch;position:fixed;bottom:0;inset-inline:0;z-index:40;padding:6px max(6px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));gap:3px;background:var(--paper);border-top:1px solid var(--stone);box-shadow:0 -6px 18px #10110f12}
+ .admin-mobile-dock button{min-width:0;flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:52px;padding:4px 1px;border:1px solid transparent;background:transparent;color:#52564e;font:inherit;font-size:10px;line-height:1.2;text-align:center}
+ .admin-mobile-dock button span{max-width:100%;overflow-wrap:anywhere}
+ .admin-mobile-dock button svg{width:21px;height:21px;stroke-width:1.7;flex:none}
+ .admin-mobile-dock button[aria-current="page"]{color:var(--oxblood);background:var(--bone);border-color:var(--stone);font-weight:700}
+ .admin-workspace{padding-bottom:calc(102px + env(safe-area-inset-bottom))}
+ .admin-mobile-more>button{min-width:44px;min-height:44px;display:grid;place-items:center}
+}
+@media(prefers-reduced-motion:reduce){.admin-mobile-more{animation:none!important;transition:none!important}}

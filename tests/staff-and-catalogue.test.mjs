@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { staffSections, adminSections } from "../lib/staff-permissions.ts";
+import { staffSections, adminSections,mobileAdminSections } from "../lib/staff-permissions.ts";
 
 test("staff assignments are exact, cumulative and closed by default", () => {
   const roles = { ADMIN_EMAILS: "owner@example.test", FULFILMENT_EMAILS: "worker@example.test", PRODUCTION_EMAILS: " Worker@Example.test " };
@@ -59,4 +59,16 @@ test("MCP clients can negotiate, discover the catalogue and see a real data outa
   const concierge = await call("tools/call", { name: "discover_style_brief", arguments: { mode:"looks", query:"", department:"", colour:"", size:"", occasion:"court", maxPricePence:null, inStockOnly:false } });
   assert.equal(concierge.result.isError,true);
   assert.match(concierge.result.content[0].text,/unavailable/);
+});
+
+test("mobile operations navigation keeps every allowed section reachable and never adds roles",()=>{
+ const owner=mobileAdminSections(adminSections);
+ assert.equal(owner.primary.length,4);assert.equal(owner.more.length,5);
+ assert.deepEqual(new Set([...owner.primary,...owner.more]),new Set(adminSections));
+ for(const config of [{FULFILMENT_EMAILS:"a@example.test"},{TRADE_EMAILS:"a@example.test"},{PRODUCTION_EMAILS:"a@example.test",MERCHANDISING_EMAILS:"a@example.test"}]){
+  const allowed=staffSections("a@example.test",config),dock=mobileAdminSections(allowed);
+  assert.deepEqual(new Set([...dock.primary,...dock.more]),new Set(allowed));
+  assert.ok(dock.primary.length<=5);
+ }
+ assert.deepEqual(mobileAdminSections([]),{primary:[],more:[]});
 });

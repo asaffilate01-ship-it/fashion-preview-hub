@@ -44,11 +44,14 @@ export async function seedCommerceCatalogue() {
   await database.batch(statements);
 }
 
+const inventoryHoldSql = "COALESCE((SELECT CASE WHEN value LIKE 'reconciled: %' THEN '' ELSE id END FROM commerce_order_changes WHERE order_id=commerce_orders.id AND field='inventory' ORDER BY rowid DESC LIMIT 1),'')";
+
 const orderSelect = `SELECT id, order_number AS orderNumber, status, payment_status AS paymentStatus, fulfilment_status AS fulfilmentStatus,
         COALESCE((SELECT id FROM commerce_order_changes WHERE order_id = commerce_orders.id AND field = 'status'
           ORDER BY rowid DESC LIMIT 1), '') AS statusRevision,
         COALESCE((SELECT id FROM commerce_order_changes WHERE order_id = commerce_orders.id AND field = 'fulfilmentStatus'
           ORDER BY rowid DESC LIMIT 1), '') AS fulfilmentRevision,
+        ${inventoryHoldSql} AS inventoryHoldRevision,
         customer_name AS customerName, customer_email AS customerEmail, currency, subtotal, shipping, tax, total,
         created_at AS createdAt, updated_at AS updatedAt FROM commerce_orders`;
 
@@ -179,11 +182,26 @@ export async function saveCommerceProduct(input: Partial<CommerceProduct>) {
   const id = input.id?.trim() || crypto.randomUUID();
   const sku = String(input.sku ?? "").trim().toUpperCase();
   const name = String(input.name ?? "").trim();
-  const slug = String(input.slug ?? name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")).trim();
-  if (!sku || !name || !slug || !Number.isInteger(input.price) || Number(input.price) < 0) throw new Error("Product name, SKU, slug and price are required.");
-  const saved=await database.prepare("INSERT INTO commerce_products (id, sku, slug, name, category, product_type, description, image, price, compare_at_price, cost, active, featured, track_inventory, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET sku=excluded.sku, slug=excluded.slug, name=excluded.name, category=excluded.category, product_type=excluded.product_type, description=excluded.description, image=excluded.image, price=excluded.price, compare_at_price=excluded.compare_at_price, cost=excluded.cost, active=excluded.active, featured=excluded.featured, track_inventory=excluded.track_inventory, updated_at=excluded.updated_at WHERE NOT EXISTS (SELECT 1 FROM commerce_inventory WHERE product_id=commerce_products.id AND option_name='Verified size') OR (commerce_products.sku=excluded.sku AND excluded.track_inventory=1)").bind(id, sku, slug, name, input.category || "Other", input.productType || "Garment", input.description || "", input.image || "/catalog/court-polo-k.webp", Number(input.price), input.compareAtPrice ?? null, Number(input.cost ?? 0), input.active === false ? 0 : 1, input.featured ? 1 : 0, input.trackInventory === false ? 0 : 1, input.createdAt || now, now).run();
-  if(!saved.meta?.changes)throw Error("A size-tracked design cannot change SKU or disable stock tracking.");
-  await database.prepare("INSERT OR IGNORE INTO commerce_inventory (id, product_id, sku, option_name, size, colour, stock_on_hand, stock_reserved, reorder_point, updated_at) VALUES (?, ?, ?, 'Core run', 'All sizes', 'Standard', 0, 0, 4, ?)").bind(`inv-${id}`, id, sku, now).run();
+  const slug = (String(input.slug ?? "").trim() || name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""));
+  const category=String(input.category||"Other").trim(),productType=String(input.productType||"Garment").trim();
+  const description=String(input.description??"").trim(),image=String(input.image??"").trim();
+  const cost=input.cost??0,compare=input.compareAtPrice??null;
+  const validMoney=(value:unknown)=>Number.isSafeInteger(value)&&Number(value)>=0&&Number(value)<=100000000;
+  if (!/^[A-Z0-9][A-Z0-9_-]{0,99}$/.test(sku)||!name||name.length>160||! /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)||slug.length>120||!validMoney(input.price)||!validMoney(cost)||(compare!==null&&!validMoney(compare))||category.length>100||productType.length>160||description.length>8000) throw new Error("Invalid product details or price.");
+  const existing=await database.prepare("SELECT sku,slug,active,track_inventory AS tracked,image,created_at AS createdAt,updated_at AS updatedAt FROM commerce_products WHERE id=?").bind(id).first<{sku:string;slug:string;active:number;tracked:number;image:string;createdAt:string;updatedAt:string}>();
+  if(input.id&&!existing)throw Error("Product no longer exists. Refresh the catalogue.");
+  if(existing&&(existing.updatedAt!==input.updatedAt))throw Error("Product changed. Refresh before saving.");
+  const active=input.active===true;
+  const tracked=input.trackInventory!==false;
+  if(active&&!existing?.active)throw Error("New or archived products must remain unpublished until a dedicated release approval is implemented.");
+  if(existing&&(existing.sku!==sku||existing.slug!==slug||Boolean(existing.tracked)!==tracked))throw Error("Existing SKU, slug and stock-tracking identity cannot change. Create a separate draft.");
+  if(image&&image!==existing?.image&&(!/^\/[A-Za-z0-9][A-Za-z0-9/_\-.]*$/.test(image)||image.includes("..")||image.length>300))throw Error("Use an approved local product image path.");
+  if(active&&(!image||!Number(input.price)))throw Error("Published products require a photograph and positive price.");
+  // Compare-and-swap prevents stale editors reactivating an archived record.
+  const updated=existing&&existing.updatedAt===now?new Date(Date.parse(now)+1).toISOString():now;
+  const saved=await database.prepare("INSERT INTO commerce_products (id,sku,slug,name,category,product_type,description,image,price,compare_at_price,cost,active,featured,track_inventory,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,category=excluded.category,product_type=excluded.product_type,description=excluded.description,image=excluded.image,price=excluded.price,compare_at_price=excluded.compare_at_price,cost=excluded.cost,active=excluded.active,featured=excluded.featured,updated_at=excluded.updated_at WHERE commerce_products.updated_at=? AND commerce_products.sku=excluded.sku AND commerce_products.slug=excluded.slug AND commerce_products.track_inventory=excluded.track_inventory AND (excluded.active=0 OR commerce_products.active=1)").bind(id,sku,slug,name,category,productType,description,image,Number(input.price),compare,Number(cost),active?1:0,input.featured?1:0,tracked?1:0,existing?.createdAt??now,updated,existing?.updatedAt??"").run();
+  if(!saved.meta?.changes)throw Error("Product changed. Refresh before saving.");
+  await database.prepare("INSERT OR IGNORE INTO commerce_inventory (id,product_id,sku,option_name,size,colour,stock_on_hand,stock_reserved,reorder_point,updated_at) SELECT ?,id,sku,'Core run','All sizes','Standard',0,0,4,? FROM commerce_products WHERE id=? AND NOT EXISTS (SELECT 1 FROM commerce_inventory WHERE product_id=?)").bind("inv-"+id,now,id,id).run();
   return id;
 }
 
@@ -222,16 +240,28 @@ export async function updateCommerceOrder(id: string, field: string, previous: s
   const database = await db();
   const changeId = crypto.randomUUID();
   const now = new Date().toISOString();
+  const needsClear=field==="fulfilmentStatus"&&["packed","shipped","delivered"].includes(value)||field==="status"&&value==="completed";
+  const requiresRefund=field==="status"&&value==="refunded";
   const [change] = await database.batch([
     database.prepare(`
       INSERT INTO commerce_order_changes (id, order_id, field, previous, value, actor, created_at)
       SELECT ?, id, ?, ?, ?, ?, ? FROM commerce_orders WHERE id = ? AND ${column} = ?
         AND COALESCE((SELECT id FROM commerce_order_changes WHERE order_id = ? AND field = ? ORDER BY rowid DESC LIMIT 1), '') = ?
-    `).bind(changeId, field, previous, value, actor, now, id, previous, id, field, revision),
+        AND (?=0 OR ${inventoryHoldSql}='') AND (?=0 OR payment_status='refunded')
+    `).bind(changeId, field, previous, value, actor, now, id, previous, id, field, revision,needsClear?1:0,requiresRefund?1:0),
     database.prepare(`UPDATE commerce_orders SET ${column} = ?, updated_at = ?
       WHERE id = ? AND EXISTS (SELECT 1 FROM commerce_order_changes WHERE id = ?)`).bind(value, now, id, changeId),
   ]);
   return Boolean(change.meta?.changes);
+}
+
+// Audited acknowledgement, not a stock adjustment or refund.
+export async function resolveInventoryHold(id:string,revision:string,evidence:string,actor:string){
+  const note=evidence.trim();
+  if(!id||!revision||note.length<15||note.length>500)throw Error("Enter an inventory reconciliation reference and explanation (15–500 characters).");
+  const database=await db();
+  const result=await database.prepare("INSERT INTO commerce_order_changes (id,order_id,field,previous,value,actor,created_at) SELECT ?,id,'inventory','hold',?,?,? FROM commerce_orders WHERE id=? AND "+inventoryHoldSql+"=?").bind(crypto.randomUUID(),"reconciled: "+note,actor,new Date().toISOString(),id,revision).run();
+  return result.meta?.changes===1;
 }
 
 export async function updateCommerceQuestion(id: string, status: string, priority: string) {
@@ -245,12 +275,12 @@ export async function createCommerceQuestion(input: { customerName: string; cust
   const email = input.customerEmail.trim().toLowerCase();
   const subject = input.subject.trim();
   const message = input.message.trim();
-  if (name.length < 2 || name.length > 100 || !/^\S+@\S+\.\S+$/.test(email) || subject.length < 3 || subject.length > 160 || message.length < 10 || message.length > 4000) throw new Error("Please complete every required field.");
+  if (name.length < 2 || name.length > 100 || email.length > 254 || !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(email) || subject.length < 3 || subject.length > 160 || message.length < 10 || message.length > 4000) throw new Error("Please complete every required field.");
   const database = await db();
-  const recent = await database.prepare("SELECT COUNT(*) AS count FROM commerce_questions WHERE customer_email = ? AND created_at >= datetime('now','-10 minutes')").bind(email).first<{ count: number }>();
-  if (Number(recent?.count ?? 0) >= 3) throw new Error("Please wait before sending another question.");
   const now = new Date().toISOString();
-  await database.prepare("INSERT INTO commerce_questions (id, customer_name, customer_email, order_number, subject, message, status, priority, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'open', 'normal', ?, ?)").bind(crypto.randomUUID(), name, email, input.orderNumber?.trim().slice(0, 80) || null, subject, message, now, now).run();
+  const cutoff = new Date(Date.now()-10*60*1000).toISOString();
+  const saved=await database.prepare("INSERT INTO commerce_questions (id,customer_name,customer_email,order_number,subject,message,status,priority,created_at,updated_at) SELECT ?,?,?,?,?,?,'open','normal',?,? WHERE (SELECT COUNT(*) FROM commerce_questions WHERE lower(trim(customer_email))=? AND julianday(created_at)>=julianday(?))<3").bind(crypto.randomUUID(),name,email,input.orderNumber?.trim().slice(0,80)||null,subject,message,now,now,email,cutoff).run();
+  if(saved.meta?.changes!==1)throw Error("Please wait before sending another question.");
 }
 
 export async function claimOverdueCheckoutSessions() {
@@ -320,8 +350,8 @@ export async function releaseCheckoutStock(sessionId: string) {
 
 export async function getOrderPackingDetails(id: string, includeHistory = true): Promise<OrderPackingDetails | null> {
   const database = await db();
-  const order = await database.prepare("SELECT order_number AS orderNumber, shipping_address AS address FROM commerce_orders WHERE id = ?")
-    .bind(id).first<{ orderNumber: string; address: string }>();
+  const order = await database.prepare("SELECT order_number AS orderNumber, shipping_address AS address,"+inventoryHoldSql+" AS inventoryHoldRevision FROM commerce_orders WHERE id = ?")
+    .bind(id).first<{ orderNumber: string; address: string; inventoryHoldRevision:string }>();
   if (!order) return null;
   let address: Record<string, unknown> = {};
   try { address = JSON.parse(order.address) ?? {}; } catch { /* A legacy address may be unavailable. */ }
@@ -334,6 +364,7 @@ export async function getOrderPackingDetails(id: string, includeHistory = true):
   `).bind(id).all<OrderPackingDetails["changes"][number]>() : null;
   return {
     orderNumber: order.orderNumber,
+    inventoryHoldRevision:order.inventoryHoldRevision,
     changes: rows(changes),
     recipient: field("recipient"),
     addressLines: [field("line1"), field("line2"), field("city"), field("state"), field("postal_code"), field("country")].filter(Boolean),
@@ -392,7 +423,9 @@ export async function recordPaidStripeOrder(eventId: string, eventType: string, 
     const product = sku ? await database.prepare("SELECT id, track_inventory AS tracked FROM commerce_products WHERE sku = ?").bind(sku).first<{ id: string; tracked: number }>() : null;
     const itemId = crypto.randomUUID();
     statements.push(database.prepare("INSERT INTO commerce_order_items (id, order_id, product_id, sku, name, quantity, unit_amount, total_amount, specification) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(itemId, orderId, product?.id ?? null, inventorySku??sku, item.price?.product?.name ?? item.description ?? "KALËTHON garment", quantity, unitAmount, total, metadata.specification ?? ""));
-    if(product?.tracked&&inventorySku){
+    if(!product){
+      statements.push(database.prepare("INSERT INTO commerce_order_changes (id,order_id,field,previous,value,actor,created_at) VALUES (?,?,'inventory','paid','Unknown SKU requires manual reconciliation','system',?)").bind(crypto.randomUUID(),orderId,now));
+    } else if(product.tracked&&inventorySku){
       // Late paid sessions never substitute another size. Missing stock is audited.
       statements.push(database.prepare(`INSERT INTO commerce_inventory_movements (id,inventory_id,movement_type,quantity,reference,note,created_at)
         SELECT ?,id,'sale',-?, ?, (SELECT order_number FROM commerce_orders WHERE id=?),? FROM commerce_inventory
@@ -427,8 +460,8 @@ export async function recordPaidStripeOrder(eventId: string, eventType: string, 
           )
         `).bind(itemId, now, product.id, itemId),
         database.prepare(`INSERT INTO commerce_order_changes (id,order_id,field,previous,value,actor,created_at)
-        SELECT ?,?,'inventory','paid','Legacy pooled stock requires manual reconciliation','system',?
-        WHERE EXISTS (SELECT 1 FROM commerce_inventory WHERE product_id=? AND option_name='Verified size') AND NOT EXISTS (SELECT 1 FROM commerce_checkout_requests WHERE session_id=? AND sku=?)`).bind(crypto.randomUUID(),orderId,now,product.id,session.id,sku),
+        SELECT ?,?,'inventory','paid','Pooled stock requires manual reconciliation','system',?
+        WHERE COALESCE((SELECT -SUM(quantity) FROM commerce_inventory_movements WHERE reference=? AND movement_type='sale'),0) < ? AND NOT EXISTS (SELECT 1 FROM commerce_checkout_requests WHERE session_id=? AND sku=?)`).bind(crypto.randomUUID(),orderId,now,itemId,quantity,session.id,sku),
       );
     }
   }

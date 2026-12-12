@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { CommerceOrder, OrderPackingDetails } from "@/lib/commerce-types";
 
-export default function OrderPackingDialog({ order, onClose }: { order: CommerceOrder; onClose: () => void }) {
+export default function OrderPackingDialog({ order, onClose, onResolve }: { order: CommerceOrder; onClose: () => void;onResolve?:(revision:string,evidence:string)=>Promise<boolean> }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [details, setDetails] = useState<OrderPackingDetails | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [evidence,setEvidence]=useState("");const [confirmed,setConfirmed]=useState(false);const [resolving,setResolving]=useState(false);const [resolutionError,setResolutionError]=useState(false);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -34,19 +35,19 @@ export default function OrderPackingDialog({ order, onClose }: { order: Commerce
     </header>
     {error ? <div role="alert">Packing details could not be loaded. <button className="underline" onClick={() => { setError(false); setAttempt(value => value + 1); }}>Try again</button></div>
       : !details ? <p role="status">Loading packing details…</p> : <>
-        <a href={`/api/admin/commerce/packing/slip?id=${encodeURIComponent(order.id)}`} target="_blank" rel="noopener noreferrer"
-          className="mb-5 inline-flex min-h-11 items-center rounded border px-4 font-semibold">Open printable packing slip ↗</a>
+        {details.inventoryHoldRevision?<section className="admin-hold-panel" role="alert"><strong>Inventory hold — do not pack or dispatch.</strong><p>Reconcile every affected item and size, verify the stock ledger and record the supporting reference. This action does not adjust stock or refund payment.</p>{onResolve&&<div className="grid gap-2"><label>Reconciliation evidence<textarea className="w-full border p-2" maxLength={500} value={evidence} onChange={e=>setEvidence(e.target.value)}/></label><label><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> I verified all affected items, physical stock and ledger.</label><button type="button" className="min-h-11 border px-2" disabled={resolving||!confirmed||evidence.trim().length<15} onClick={async()=>{setResolving(true);setResolutionError(false);try{if(!await onResolve(details.inventoryHoldRevision!,evidence))setResolutionError(true);}catch{setResolutionError(true);}finally{setResolving(false);}}}>Record reconciliation</button>{resolutionError&&<p>Could not clear the hold. Refresh the order and review the evidence.</p>}</div>}</section>:<a href={`/api/admin/commerce/packing/slip?id=${encodeURIComponent(order.id)}`} target="_blank" rel="noopener noreferrer"
+          className="mb-5 inline-flex min-h-11 items-center rounded border px-4 font-semibold">Open printable packing slip ↗</a>}
         <h3 className="font-semibold">Deliver to</h3>
         {details.recipient && <p>{details.recipient}</p>}
         {details.addressLines.length ? <address className="not-italic">{details.addressLines.map((line, index) => <div key={index}>{line}</div>)}</address>
           : <p>Delivery address unavailable. Verify the address in Stripe before dispatch.</p>}
-        <h3 className="mt-6 font-semibold">Items to pack</h3>
+        <h3 className="mt-6 font-semibold">{details.inventoryHoldRevision?"Items requiring reconciliation":"Items to pack"}</h3>
         {details.items.length ? <ul className="divide-y">{details.items.map((item, index) => <li key={index} className="py-3">
           <strong>{item.quantity} × {item.name}</strong>{item.sku && <div>{item.sku}</div>}{item.specification && <p>{item.specification}</p>}
         </li>)}</ul> : <p>No item details recorded. Check the order in Stripe.</p>}
         <h3 className="mt-6 font-semibold">Recent status changes</h3>
         {details.changes?.length ? <ol className="divide-y">{details.changes.map(change => <li key={change.id} className="py-2">
-          <p>{change.field === "status" ? "Order" : "Fulfilment"} · {change.previous.replaceAll("_", " ")} → {change.value.replaceAll("_", " ")}</p>
+          <p>{change.field === "status" ? "Order" : change.field==="inventory"?"Inventory":"Fulfilment"} · {change.previous.replaceAll("_", " ")} → {change.value.replaceAll("_", " ")}</p>
           <small>{change.actor} · <time dateTime={change.createdAt}>{new Date(change.createdAt).toLocaleString("en-GB")}</time></small>
         </li>)}</ol> : <p>No status changes recorded.</p>}
       </>}
