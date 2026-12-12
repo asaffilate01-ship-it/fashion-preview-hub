@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { BodyTooLargeError,readBoundedText } from "@/lib/bounded-json";
 import { stripeConnection } from "@/lib/stripe-connection";
 import { recordPaidStripeOrder, releaseCheckoutStock } from "@/db/commerce";
 
@@ -69,24 +70,31 @@ async function retrieveSession(sessionId: string, stripe: NonNullable<ReturnType
   query.append("expand[]", "line_items");
   query.append("expand[]", "line_items.data.price.product");
   const response = await fetch(`${stripe.endpoint}/${encodeURIComponent(sessionId)}?${query}`, {
-    headers: stripe.headers,
+    headers: stripe.headers, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(12000),
   });
   if (!response.ok) throw new Error("Unable to retrieve the paid Stripe session");
   const session = await response.json() as StripeSession;
+  if(session.id !== sessionId) throw Error("Stripe session identity mismatch");
   const items = session.line_items?.data ?? [];
   let hasMore = session.line_items?.has_more ?? false;
+  let pages=0;
+  const seen=new Set(items.flatMap(i=>i.id?[i.id]:[]));
+  if(seen.size!==items.filter(i=>i.id).length || items.length>1000)throw Error("Invalid Stripe line items");
   while (hasMore || !items.length) {
+    if(++pages>10)throw Error("Stripe line item pagination exceeded");
     const cursor = items.at(-1)?.id;
     if (hasMore && !cursor) throw new Error("Missing Stripe line item cursor");
     const pageQuery = new URLSearchParams({ limit: "100", "expand[]": "data.price.product" });
     if (cursor) pageQuery.set("starting_after", cursor);
     const page = await fetch(`${stripe.endpoint}/${encodeURIComponent(sessionId)}/line_items?${pageQuery}`, {
-      headers: stripe.headers, cache: "no-store",
+      headers: stripe.headers, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(12000),
     });
     if (!page.ok) throw new Error("Unable to retrieve Stripe line items");
     const payload = await page.json() as { data: StripeLineItem[]; has_more: boolean };
     if (!payload.data?.length || payload.data.at(-1)?.id === cursor) throw new Error("Incomplete Stripe line items");
+    for(const item of payload.data){if(item.id&&seen.has(item.id))throw Error("Duplicate Stripe line item");if(item.id)seen.add(item.id);}
     items.push(...payload.data);
+    if(items.length>1000)throw Error("Stripe line item limit exceeded");
     hasMore = payload.has_more;
   }
   session.line_items = { data: items };
@@ -98,7 +106,7 @@ async function sendEmail(to: string, subject: string, html: string, idempotencyK
   const fromAddress = process.env.ORDER_EMAIL_FROM;
   if (!apiKey || !fromAddress) throw new Error("Order email is not configured");
   const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
+    method: "POST", redirect: "error", signal: AbortSignal.timeout(12000),
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
@@ -129,21 +137,25 @@ export async function POST(request: Request) {
   const stripe = stripeConnection();
   if (!webhookSecret || !stripe) return NextResponse.json({ message: "Stripe webhook is not configured." }, { status: 503 });
 
-  const payload = await request.text();
   const signature = request.headers.get("stripe-signature");
+  if(!signature||signature.length>4096)return NextResponse.json({message:"Invalid Stripe signature."},{status:400});
+  let payload:string;
+  try{payload=await readBoundedText(request,1048576);}catch(e){return NextResponse.json({message:"Invalid or oversized webhook."},{status:e instanceof BodyTooLargeError?413:400});}
   if (!signature || !(await verifyStripeSignature(payload, signature, webhookSecret))) {
     return NextResponse.json({ message: "Invalid Stripe signature." }, { status: 400 });
   }
 
-  const event = JSON.parse(payload) as StripeEvent;
+  let event:StripeEvent;
+  try{event=JSON.parse(payload) as StripeEvent;if(!event||typeof event.id!=="string"||!/^evt_[A-Za-z0-9_]{1,200}$/.test(event.id)||typeof event.type!=="string"||event.type.length>200)throw Error();}catch{return NextResponse.json({message:"Invalid Stripe event."},{status:400});}
+  try{
   if (["checkout.session.expired", "checkout.session.async_payment_failed"].includes(event.type)) {
     const sessionId = event.data?.object?.id;
-    if (!sessionId) return NextResponse.json({ message: "Stripe session is missing." }, { status: 400 });
+    if (!sessionId||!/^cs_(test|live)_[A-Za-z0-9]{1,200}$/.test(sessionId)) return NextResponse.json({ message: "Invalid Stripe session." }, { status: 400 });
     await releaseCheckoutStock(sessionId);
   }
   if (["checkout.session.completed", "checkout.session.async_payment_succeeded"].includes(event.type)) {
     const sessionId = event.data?.object?.id;
-    if (!sessionId) return NextResponse.json({ message: "Stripe session is missing." }, { status: 400 });
+    if (!sessionId||!/^cs_(test|live)_[A-Za-z0-9]{1,200}$/.test(sessionId)) return NextResponse.json({ message: "Invalid Stripe session." }, { status: 400 });
     const session = await retrieveSession(sessionId, stripe);
     if (session.payment_status === "paid" || session.payment_status === "no_payment_required") {
       const reference = await recordPaidStripeOrder(event.id, event.type, session);
@@ -151,4 +163,5 @@ export async function POST(request: Request) {
     }
   }
   return NextResponse.json({ received: true });
+  }catch{return NextResponse.json({message:"Webhook processing unavailable; retry required."},{status:502});}
 }
