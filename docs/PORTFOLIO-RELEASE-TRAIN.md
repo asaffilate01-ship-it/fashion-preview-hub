@@ -1,0 +1,31 @@
+# KALËTHON P0–P12 release train — 12 December 2026
+
+Scope: all seven workstreams from the portfolio review, preserving existing KALËTHON design, D1 commerce, Stripe webhooks, stable SKU identities and quote/approval workflows. No paid provider activation, production stock conversion, purchase, refund or publication is authorised by a code merge. Do not treat a green build as a deployed business.
+
+## Division ownership
+
+- Lifestyle: Men and Women; Performance: Sport. Existing design pages and catalogue validation.
+- Studio, Leather (including jackets; no footwear), Fight (boxing/MMA apparel and protective concepts) and Sports Goods: enquiry-only until independently approved samples, applicable test evidence, exact SKU/size/lot stock, cost, shipping and product release.
+- Teams & Pro: existing designer, roster, structured quote, proof and handover. Next: approved quote-to-order, controlled deposit/invoice, factory capacity and dispatch, club portal.
+- PLAY (players/organisers) and VENUE (venue management) are separate booking products. Identify actual repositories, legal owner and API contracts before offering links, booking or shared identity.
+- Manufacturing, Intelligence and Connect are shared operational capabilities, not independent storefront checkout ranges.
+
+## Execution and acceptance gates
+
+| Phase | Acceptance evidence (not a claim of completion) |
+|---|---|
+| P0 | Main commit verified at public domain; protected merge policy; production readiness report and backup/restore drill. First batch adds explicit activation diagnostics and removes static SEO offers. |
+| P1 | Trusted gateway and direct origin isolation; role matrix, negative access tests, private evidence store, controlled versioned migrations and durable limits. First batch enforces portrait consent and bounded JSON. |
+| P2 | Signed product release approval; exact physical variant counts; guarded stock conversion and reservation/release tests. |
+| P3 | Provider test account: payment, cancellation, retries, duplicate/late webhooks, fulfilment, carrier, refund and financial reconciliation. |
+| P4 | Supplier portal and document upload, authorised PO lines, independent quality disposition, receiving and lot/SKU allocation, auditable stock release. |
+| P5 | Branded division hub and existing navigation, then real keyboard/assistive technology and responsive browser checks at 320/390/768/1024/1440/1920. |
+| P6 | Explicitly enabled verified identity; cross-customer tests, synced wardrobe, returns and tracking. |
+| P7 | Native iOS/Android project, signed builds, push and camera/scanner permissions, accessibility and PWA parity. |
+| P8 | Read-only MCP, approved tool scopes, structured output, global spend controls, consent and provider-specific evaluation. |
+| P9 | Omniqora and CricLume signed, idempotent, disabled-by-default partner contracts; Zoryn Pay only after its payment release gates. |
+| P10 | Scoped partner API, organisation access isolation, explicit linking/revocation and B2B workflows; no direct database access. |
+| P11 | Opt-in membership, loyalty ledger, campaign consent, validated feeds and unsubscribe. |
+| P12 | Reconciled commercial analytics, integration monitoring, performance, accessibility, security and operational signoff. |
+
+Each phase must have tests, reviewed source, rollback, deployment checks and named business owner. Native devices, external credentials, actual samples and supplier contracts cannot be verified in source CI. No new Lovable dependencies or credits. Track pending work explicitly; do not enable services simply because an environment key exists.

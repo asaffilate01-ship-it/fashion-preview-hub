@@ -46,7 +46,8 @@ test("renders KALËTHON search and social metadata", async () => {
   assert.match(html, /property="og:image" content="https:\/\/kalethon\.com\/og\.jpg"/);
   assert.match(html, /rel="icon" href="https:\/\/kalethon\.com\/favicon\.svg"/);
   assert.match(html, /application\/ld\+json/);
-  assert.match(html, /https:\/\/schema\.org\/PreOrder/);
+  assert.doesNotMatch(html, /https:\/\/schema\.org\/PreOrder/);
+  assert.match(html, /href="\/divisions"/);
 });
 
 test("serves Virtual Viewing Room products without the broken image optimiser", async () => {
