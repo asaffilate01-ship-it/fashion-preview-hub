@@ -47,3 +47,6 @@ Controlled single-receipt stock posting (P2/P4): verified size rows, independent
 
 ## Partner handover batch
 Signed and idempotent, division-scoped non-personal trade intake and independent staff review (P9/P10/P12); explicit migration and partner consent/consumer verification required. See [trade API](PARTNER-TRADE-API.md).
+
+## Product publication batch
+Independent publication requests, review and separate gated activation of existing fully unsold posted apparel (P2/P4), with atomic current evidence and variant stock guards. Explicit migration, recall and real operations checks required. See [publication](PRODUCT-PUBLICATION.md).
