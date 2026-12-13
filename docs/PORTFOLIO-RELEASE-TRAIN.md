@@ -62,3 +62,6 @@ P12/P3: exact rolling-window paid GBP records, subtotal and exclusion counts; do
 
 ## Main-site membership trial
 P6/P11: separate opted-in account membership, auditable events and non-redeemable test-only order-linked credit/void ledger; owner review and existing Stripe read-only evidence. No live rewards or redemption. See [membership trial](MEMBERSHIP-TRIAL.md).
+
+## Supplier order evidence batch
+P4/P12: current purchase-linked immutable preparation and separately gated external issuance, acknowledgement and cancellation evidence register; no supplier transmission, binding order, payment or stock mutation. See [supplier order evidence](SUPPLIER-ORDER-EVIDENCE.md).
