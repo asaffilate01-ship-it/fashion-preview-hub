@@ -191,3 +191,5 @@
   .rosterToolbar button, .rosterImport { min-height: 50px; }
   .rosterTableScroll { margin: 0 -1px; }
 }
+
+.accountTemplates{display:grid;gap:14px;padding:clamp(14px,3vw,22px);margin:22px 0;border:1px solid var(--stone);background:var(--paper);min-width:0}.accountTemplates h2{font:400 26px/1.2 Georgia,serif}.accountTemplates p{font-size:14px;line-height:1.6;overflow-wrap:anywhere}.replaceTemplate{display:flex;gap:10px;align-items:flex-start;line-height:1.5;font-size:13px;min-height:44px}.replaceTemplate input{width:20px;height:20px;flex:none;accent-color:var(--ink)}.templateList{display:grid;gap:12px}.templateList article{display:grid;gap:8px;border-top:1px solid var(--stone);padding-top:10px;min-width:0}.templateList article strong{font-size:14px;overflow-wrap:anywhere}.accountTemplates button{min-height:44px}.accountTemplates button:disabled{opacity:.5;cursor:not-allowed}.accountTemplates :is(button,input):focus-visible{outline:2px solid var(--oxblood);outline-offset:3px}

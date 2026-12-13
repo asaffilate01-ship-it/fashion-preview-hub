@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import {headers} from "next/headers";
+import {customerEmail} from "@/lib/customer-account-policy";
+import {teamTemplatesEnabled} from "@/lib/team-designer";
 import Link from "next/link";
 import SiteNavigation from "@/components/site-navigation";
 import TeamKitDesigner from "./team-kit-designer";
@@ -15,7 +18,9 @@ export const metadata: Metadata = {
   },
 };
 
-export default function TeamDesignerPage() {
+export const dynamic="force-dynamic";
+export default async function TeamDesignerPage() {
+  const showTemplates=teamTemplatesEnabled(process.env)&&Boolean(customerEmail((await headers()).get("oai-authenticated-user-email")));
   return (
     <main className={styles.page}>
       <SiteNavigation />
@@ -24,7 +29,7 @@ export default function TeamDesignerPage() {
         <Link href="/collections/team-pro">Team & Pro</Link><span aria-hidden="true">/</span>
         <span>Kit designer</span>
       </nav>
-      <TeamKitDesigner />
+      <TeamKitDesigner accountTemplates={showTemplates}/>
       <p style={{padding:"24px",textAlign:"center"}}><Link href="/account#professional" prefetch={false} style={{textDecoration:"underline"}}>Your KALËTHON account and professional enquiries ↗</Link></p>
     </main>
   );

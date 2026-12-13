@@ -144,3 +144,30 @@ export function sanitiseLegacyTeamQuoteUrl(query:Record<string,string|string[]|u
  if(query.roster==="1")params.set("roster","1");
  return "/pro/quote?"+params.toString();
 }
+
+// Reusable account templates deliberately omit all club, sample-player and roster text.
+export type TeamTemplateStyle=Pick<TeamDesign,"sport"|"primary"|"secondary"|"pattern"|"quantity">;
+export type TeamTemplate={id:string;style:TeamTemplateStyle;createdAt:string};
+export function teamTemplatesEnabled(env:Record<string,string|undefined>){
+ return env.KALETHON_CUSTOMER_ACCOUNTS_ENABLED==="true"&&env.KALETHON_CUSTOMER_GATEWAY_VERIFIED==="true"&&(env.ADMIN_IDENTITY_PROVIDER||"sites")==="sites"&&env.KALETHON_PRO_ACCOUNT_ENABLED==="true"&&env.KALETHON_TEAM_TEMPLATES_ENABLED==="true";
+}
+export function teamTemplateStyle(input:TeamDesign):TeamTemplateStyle{
+ const {sport,primary,secondary,pattern,quantity}=normaliseTeamDesign(input);
+ return {sport,primary,secondary,pattern,quantity};
+}
+export function parseTeamTemplateStyle(x:unknown):TeamTemplateStyle{
+ if(!x||typeof x!=="object"||Array.isArray(x))throw Error("Invalid template style.");
+ const v=x as Record<string,unknown>;
+ if(Object.keys(v).sort().join(",")!=="pattern,primary,quantity,secondary,sport"||!teamSports.some(s=>s.id===v.sport)||!teamColours.some(c=>c.id===v.primary)||!teamColours.some(c=>c.id===v.secondary)||!teamPatterns.some(p=>p.id===v.pattern)||typeof v.quantity!=="number"||!Number.isSafeInteger(v.quantity)||v.quantity<1||v.quantity>10000)throw Error("Choose a supported style and whole kit quantity.");
+ return {sport:v.sport as TeamSport,primary:v.primary as TeamColour,secondary:v.secondary as TeamColour,pattern:v.pattern as TeamPattern,quantity:v.quantity};
+}
+export function parseTeamTemplateCommand(x:unknown):{action:"save";style:TeamTemplateStyle}|{action:"delete";id:string}{
+ if(!x||typeof x!=="object"||Array.isArray(x))throw Error("Invalid template request.");
+ const v=x as Record<string,unknown>;
+ if(v.action==="save"&&Object.keys(v).sort().join(",")==="action,style")return {action:"save",style:parseTeamTemplateStyle(v.style)};
+ if(v.action==="delete"&&Object.keys(v).sort().join(",")==="action,id"&&typeof v.id==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v.id))return {action:"delete",id:v.id};
+ throw Error("Invalid template request.");
+}
+export function applyTeamTemplate(style:TeamTemplateStyle):TeamDesign{
+ return {...defaultTeamDesign,...parseTeamTemplateStyle(style)};
+}
