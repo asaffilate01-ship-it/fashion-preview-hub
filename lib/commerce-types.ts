@@ -86,7 +86,10 @@ export type CommerceOverview = {
     revenue30: number;
     orders30: number;
     averageOrder: number;
-    grossProfit30: number;
+    /** Deprecated: historical profit cannot be calculated from current costs. */
+    grossProfit30: null;
+    paidSubtotal30: number | null;
+    excluded30: number;
     openOrders: number;
     openQuestions: number;
     lowStock: number;

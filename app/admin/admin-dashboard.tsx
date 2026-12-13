@@ -18,7 +18,7 @@ import {mobileAdminSections,type AdminSection} from "@/lib/staff-permissions";
 import {Sheet,SheetTrigger,SheetContent,SheetClose,SheetHeader,SheetTitle,SheetDescription} from "@/components/ui/sheet";
 import type { CommerceOrder, CommerceOverview, CommerceProduct, CommerceQuestion } from "@/lib/commerce-types";
 
-const chartConfig = { revenue: { label: "Revenue", color: "#6e1f2d" } } satisfies ChartConfig;
+const chartConfig = { revenue: { label: "Recorded paid GBP", color: "#6e1f2d" } } satisfies ChartConfig;
 const emptyProduct: CommerceProduct = { id: "", sku: "", slug: "", name: "", category: "Polos", productType: "Garment", description: "", image: "", price: 0, compareAtPrice: null, cost: 0, active: false, featured: false, trackInventory: true, createdAt: "", updatedAt: "" };
 
 function money(amount: number, currency = "GBP") {
@@ -127,16 +127,16 @@ export default function AdminDashboard({ user, signOutPath }: { user: AdminIdent
 
         <TabsContent value="overview" id="overview">
           <div className="admin-kpi-grid">
-            <article><span><CircleDollarSign /></span><small>Revenue / 30 days</small><strong>{money(data.kpis.revenue30)}</strong><p>{data.kpis.orders30} paid orders</p></article>
-            <article><span><TrendingUp /></span><small>Gross profit estimate</small><strong>{money(data.kpis.grossProfit30)}</strong><p>Revenue less product cost</p></article>
+            <article><span><CircleDollarSign /></span><small>Recorded paid GBP / 30 days</small><strong>{money(data.kpis.revenue30)}</strong><p>{data.kpis.orders30} paid records · {data.kpis.excluded30} excluded. Not net revenue.</p></article>
+            <article><span><TrendingUp /></span><small>Recorded merchandise subtotal</small><strong>{data.kpis.paidSubtotal30===null?"Unavailable":money(data.kpis.paidSubtotal30)}</strong><p>Paid GBP only; tax basis and historical costs unverified.</p></article>
             <article><span><Banknote /></span><small>Average order</small><strong>{money(data.kpis.averageOrder)}</strong><p>Paid orders only</p></article>
-            <article><span><ShoppingBag /></span><small>Open orders</small><strong>{data.kpis.openOrders}</strong><p>Require fulfilment</p></article>
+            <article><span><ShoppingBag /></span><small>Open orders</small><strong>{data.kpis.openOrders}</strong><p>Recorded non-terminal orders</p></article>
             <article className={data.kpis.lowStock + data.kpis.outOfStock ? "is-warning" : ""}><span><AlertTriangle /></span><small>Stock attention</small><strong>{data.kpis.lowStock + data.kpis.outOfStock}</strong><p>{data.kpis.outOfStock} out of stock</p></article>
             <article><span><MessageSquare /></span><small>Open questions</small><strong>{data.kpis.openQuestions}</strong><p>Customer service queue</p></article>
           </div>
           <div className="admin-overview-grid">
-            <article className="admin-panel admin-chart-panel"><div className="admin-panel-heading"><div><small>Last 30 days</small><h2>Sales movement</h2></div><b>{money(data.kpis.revenue30)}</b></div>
-              {sales.length ? <ChartContainer config={chartConfig} className="admin-chart"><BarChart data={sales} accessibilityLayer><CartesianGrid vertical={false} stroke="#ded7ce" /><XAxis dataKey="label" tickLine={false} axisLine={false} /><YAxis tickLine={false} axisLine={false} tickFormatter={(value) => `£${Number(value) / 100}`} /><ChartTooltip content={<ChartTooltipContent formatter={(value) => money(Number(value))} />} /><Bar dataKey="revenue" fill="var(--color-revenue)" radius={[3,3,0,0]} /></BarChart></ChartContainer> : <div className="admin-empty-chart">Sales appear here after the first paid Stripe order.</div>}
+            <article className="admin-panel admin-chart-panel"><div className="admin-panel-heading"><div><small>Last 30 days</small><h2>Recorded GBP payments</h2></div><b>{money(data.kpis.revenue30)}</b></div>
+              {sales.length ? <ChartContainer config={chartConfig} className="admin-chart"><BarChart data={sales} accessibilityLayer><CartesianGrid vertical={false} stroke="#ded7ce" /><XAxis dataKey="label" tickLine={false} axisLine={false} /><YAxis tickLine={false} axisLine={false} tickFormatter={(value) => `£${Number(value) / 100}`} /><ChartTooltip content={<ChartTooltipContent formatter={(value) => money(Number(value))} />} /><Bar dataKey="revenue" fill="var(--color-revenue)" radius={[3,3,0,0]} /></BarChart></ChartContainer> : <div className="admin-empty-chart">Recorded paid GBP orders appear here. Refunds, fees, payouts and historical cost require separate reconciliation.</div>}
             </article>
             <article className="admin-panel"><div className="admin-panel-heading"><div><small>Inventory alerts</small><h2>Stock requiring action</h2></div><button type="button" className="admin-text-action" onClick={() => setTab("inventory")}>Manage ↗</button></div>
               <div className="admin-alert-list">{data.inventory.filter((item) => item.available <= item.reorderPoint).slice(0,6).map((item) => <div key={item.id}><span className={item.available <= 0 ? "is-out" : ""}>{item.available}</span><div><b>{item.productName}</b><small>{item.sku} · reorder at {item.reorderPoint}</small></div></div>)}{!data.inventory.some((item) => item.available <= item.reorderPoint) && <p>Every tracked product is above its reorder point.</p>}</div>

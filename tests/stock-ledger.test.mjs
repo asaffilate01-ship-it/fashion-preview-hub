@@ -298,3 +298,18 @@ test("enquiry rate limit uses an atomic ten-minute window and ignores expired ti
   assert.equal(sql.prepare("SELECT COUNT(*) n FROM commerce_questions").get().n,4);
  }finally{sql.close();}
 });
+
+test("overview aggregates only valid paid GBP in the exact rolling window and does not invent profit",async()=>{
+ const {sql,commerce}=commerceFixture();try{
+ await commerce.seedCommerceCatalogue();
+ const now=new Date(),within=new Date(now.getTime()-86400000).toISOString(),outside=new Date(now.getTime()-31*86400000).toISOString(),future=new Date(now.getTime()+86400000).toISOString();
+ const insert=sql.prepare("INSERT INTO commerce_orders(id,order_number,stripe_session_id,status,payment_status,fulfilment_status,currency,subtotal,total,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)");
+ const put=(id,currency,payment,status,total,subtotal,at)=>insert.run(id,"KAL-"+id,"cs_test_"+id,status,payment,"unfulfilled",currency,subtotal,total,at,at);
+ put("a","gbp","paid","new",10000,8000,within);put("b","USD","paid","new",20000,16000,within);put("c","gbp","refunded","refunded",30000,25000,within);put("d","GBP","paid","completed",30000,25000,outside);put("e","gbp","paid","new",99999,80000,future);
+ const question=sql.prepare("INSERT INTO commerce_questions(id,customer_name,customer_email,subject,message,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)");
+ for(let i=0;i<105;i++)question.run("q"+i,"Test","test@example.test","Test question","Details","open",within,within);
+ const data=await commerce.getCommerceOverview(["overview","products","inventory","orders","questions"]);
+ assert.equal(data.kpis.revenue30,10000);assert.equal(data.kpis.paidSubtotal30,8000);assert.equal(data.kpis.orders30,1);assert.equal(data.kpis.excluded30,2);
+ assert.equal(data.kpis.grossProfit30,null);assert.equal(data.kpis.openQuestions,105);assert.equal(data.questions.length,100);assert.equal(data.sales.reduce((n,r)=>n+r.revenue,0),10000);
+ }finally{sql.close();}
+});
