@@ -6,12 +6,14 @@ import Image from "next/image";
 import Link from "next/link";
 import SiteNavigation from "@/components/site-navigation";
 import { getProQuoteSelection } from "@/lib/pro-quote";
-import { teamDesignQuotePrefill } from "@/lib/team-designer";
+import { teamDesignQuotePrefill,sanitiseLegacyTeamQuoteUrl } from "@/lib/team-designer";
+import {redirect} from "next/navigation";
 import ProQuoteForm from "./quote-form";
 import styles from "./quote.module.css";
 
 export const metadata: Metadata = {
   title: "Custom & Wholesale Enquiries",
+  referrer:"no-referrer",
   description: "Discuss KALËTHON professional team kits, sublimation, combat equipment, luxury leather goods and wholesale apparel.",
   alternates: { canonical: "/pro/quote" },
 };
@@ -23,6 +25,7 @@ export default async function QuotePage({ searchParams }: { searchParams: Promis
   const trackingEnabled=proAccountEnabled(process.env);
   const trackingAvailable=trackingEnabled&&Boolean(customerEmail((await headers()).get("oai-authenticated-user-email")));
   const query = await searchParams;
+  const clean=sanitiseLegacyTeamQuoteUrl(query);if(clean)redirect(clean);
   const kitDesign = teamDesignQuotePrefill(query);
   const initial = {
     ...getProQuoteSelection({
@@ -33,6 +36,9 @@ export default async function QuotePage({ searchParams }: { searchParams: Promis
     quantity: kitDesign?.quantity ?? 25,
     notes: kitDesign?.notes ?? "",
     rosterExpected: kitDesign?.rosterExpected ?? false,
+    handoffExpected: kitDesign?.handoffExpected??false,
+    handoffId: kitDesign?.handoffId??null,
+    publicKey: kitDesign?.publicKey??"",
   };
 
   return (
