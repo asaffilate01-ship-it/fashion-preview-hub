@@ -25,6 +25,7 @@ export default function TeamDesignerPage() {
         <span>Kit designer</span>
       </nav>
       <TeamKitDesigner />
+      <p style={{padding:"24px",textAlign:"center"}}><Link href="/account#professional" prefetch={false} style={{textDecoration:"underline"}}>Your KALËTHON account and professional enquiries ↗</Link></p>
     </main>
   );
 }

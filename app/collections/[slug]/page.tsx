@@ -79,7 +79,7 @@ export default async function DepartmentPage({ params }: { params: Promise<{ slu
             <p>Preview your team&apos;s colours, patterns, names and numbers across front and back views, then send the complete design brief for a custom quotation.</p>
             <small>Concept artwork only. No pricing, production or fulfilment is confirmed until your specification is approved.</small>
           </div>
-          <Link href="/pro/designer" className={styles.designerFeatureLink}>Open the kit designer <span aria-hidden="true">↗</span></Link>
+          <Link href="/pro/designer" className={styles.designerFeatureLink}>Open the kit designer <span aria-hidden="true">↗</span></Link><Link href="/account#professional" prefetch={false} className={styles.designerFeatureLink}>Your KALËTHON account <span aria-hidden="true">↗</span></Link>
         </section>
       )}
 

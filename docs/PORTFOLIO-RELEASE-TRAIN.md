@@ -6,7 +6,7 @@ Scope: all seven workstreams from the portfolio review, preserving existing KALÃ
 
 - Lifestyle: Men and Women; Performance: Sport. Existing design pages and catalogue validation.
 - Studio, Leather (including jackets; no footwear), Fight (boxing/MMA apparel and protective concepts) and Sports Goods: enquiry-only until independently approved samples, applicable test evidence, exact SKU/size/lot stock, cost, shipping and product release.
-- Teams & Pro: existing designer, roster, structured quote, proof and handover. Next: approved quote-to-order, controlled deposit/invoice, factory capacity and dispatch, club portal.
+- Teams & Pro is a division of the main KALÃ‹THON site (kalethon.com/collections/team-pro, /pro/designer, /pro/quote, /account). Owner confirmed consolidation; the historical pixel-perfect-render-6809 repository is not a separate active customer product or integration target. Preserve historical data; no automatic migration, deletion or shared identity. Existing designer, roster, structured quote, proof and handover remain authoritative. Next: approved quote-to-order, controlled deposit/invoice and factory capacity.
 - PLAY (players/organisers) and VENUE (venue management) are separate booking products. Identify actual repositories, legal owner and API contracts before offering links, booking or shared identity.
 - Manufacturing, Intelligence and Connect are shared operational capabilities, not independent storefront checkout ranges.
 
@@ -53,3 +53,6 @@ Independent publication requests, review and separate gated activation of existi
 
 ## Operator preflight batch
 Owner-only read-only schema contract inventory and division PWA offline fallback (P0/P1/P5/P7/P12). Object/column presence is not a production migration or release certificate. See [schema preflight](MIGRATION-READINESS.md).
+
+## Consolidated Teams & Pro account
+Main-site explicit opt-in professional enquiry tracking and immutable submission ownership (P5/P6/P9/P10), bounded body reads, separate migration, status-only API and private UI. No historical guest claims, cross-app account linking or new standalone Teams service. See [professional account](PRO-ACCOUNT.md).
