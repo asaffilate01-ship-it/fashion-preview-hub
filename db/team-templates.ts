@@ -1,8 +1,8 @@
 import type {TeamTemplate,TeamTemplateStyle} from "@/lib/team-designer";
-type Row=TeamTemplateStyle&{id:string;createdAt:string};
+type Row=Omit<TeamTemplateStyle,"primary"|"secondary">&{id:string;createdAt:string;primaryColour:TeamTemplateStyle["primary"];secondaryColour:TeamTemplateStyle["secondary"]};
 export async function listTeamTemplates(db:D1Database,email:string):Promise<TeamTemplate[]>{
- const result=await db.prepare("SELECT id,sport,primary_colour AS primary,secondary_colour AS secondary,pattern,quantity,created_at AS createdAt FROM commerce_team_templates WHERE owner_email=? ORDER BY created_at DESC,id DESC LIMIT 30").bind(email).all<Row>();
- return (result.results??[]).map(({id,createdAt,sport,primary,secondary,pattern,quantity})=>({id,createdAt,style:{sport,primary,secondary,pattern,quantity}}));
+ const result=await db.prepare("SELECT id,sport,primary_colour AS primaryColour,secondary_colour AS secondaryColour,pattern,quantity,created_at AS createdAt FROM commerce_team_templates WHERE owner_email=? ORDER BY created_at DESC,id DESC LIMIT 30").bind(email).all<Row>();
+ return (result.results??[]).map(({id,createdAt,sport,primaryColour,secondaryColour,pattern,quantity})=>({id,createdAt,style:{sport,primary:primaryColour,secondary:secondaryColour,pattern,quantity}}));
 }
 export async function saveTeamTemplate(db:D1Database,email:string,s:TeamTemplateStyle,now:string){
  const args=[email,s.sport,s.primary,s.secondary,s.pattern,s.quantity];
