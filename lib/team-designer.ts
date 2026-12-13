@@ -133,3 +133,14 @@ export function readTeamDesignHandoff(raw:string|null,id:string|null,publicKey:s
  if(teamDesignPublicKey(design)!==publicKey)throw Error("Private kit draft no longer matches the selected design.");
  return {design,roster:entry.roster as unknown[]};
 }
+
+// Remove legacy private URL fields before the router serialises search parameters.
+export function sanitiseLegacyTeamQuoteUrl(query:Record<string,string|string[]|undefined>){
+ if(query.source!=="kit-designer"||query.department!=="team-pro"||!["teamName","playerName","playerNumber"].some(k=>Object.hasOwn(query,k)))return null;
+ const safe=normaliseTeamDesign({sport:query.sport,primary:query.primary,secondary:query.secondary,pattern:query.pattern,quantity:query.quantity});
+ const params=new URLSearchParams(teamDesignQuoteHref(safe).split("?")[1]);
+ if(query.design!=="1")params.delete("design");
+ if(query.design==="1"&&typeof query.handoff==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(query.handoff))params.set("handoff",query.handoff);
+ if(query.roster==="1")params.set("roster","1");
+ return "/pro/quote?"+params.toString();
+}

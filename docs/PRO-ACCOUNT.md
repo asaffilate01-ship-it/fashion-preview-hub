@@ -7,3 +7,5 @@ The private GET /api/account/pro-requests provides paged status only: estimated 
 
 ## Private kit handoff
 New kit designer navigation contains only non-personal style selections, quantity and an opaque per-handoff UUID. Club/sample player names and roster are passed in an explicit, two-hour tab session envelope bound to the selected design and removed after successful submission or discard. Old URL name fields are not reflected in prefill. Missing/expired/mismatched drafts require explicit removal or reattachment. Browser-saved drafts remain local and can be deleted. Public designer/quote routes share the mobile dock and Teams PWA shortcut; tokenised proof and quotation review routes remain excluded. Device behavior still needs real browser verification.
+
+Legacy kit links with private name/number parameters are redirected before rendering because the router serialises incoming search parameters into hydration metadata. The new URL omits those fields. This cannot undo historical browser history, access logs or previously shared links. Users must re-enter omitted legacy names if needed.

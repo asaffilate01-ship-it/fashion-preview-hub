@@ -150,7 +150,7 @@ export default function ProQuoteForm({ initial,trackingEnabled=false,trackingAva
           </label>
         </div>
         <label htmlFor="quote-product">Product or service
-          <select id="quote-product" name="product" value={product} onChange={(e) => setProduct(e.target.value)}>
+          <select id="quote-product" name="product" value={product} onChange={(e) => {setProduct(e.target.value);if(initial.handoffExpected)discardDesign();}}>
             <option value="">Please advise / not decided</option>
             {currentCategory.products.map((name) => <option key={name} value={name}>{name}</option>)}
           </select>
