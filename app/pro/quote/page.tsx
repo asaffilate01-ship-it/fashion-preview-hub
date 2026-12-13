@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import {headers} from "next/headers";
+import {customerEmail} from "@/lib/customer-account-policy";
+import {proAccountEnabled} from "@/lib/pro-account-policy";
 import Image from "next/image";
 import Link from "next/link";
 import SiteNavigation from "@/components/site-navigation";
@@ -17,6 +20,8 @@ type Params = Record<string, string | string[] | undefined>;
 const single = (value: string | string[] | undefined) => typeof value === "string" ? value.slice(0, 150) : undefined;
 
 export default async function QuotePage({ searchParams }: { searchParams: Promise<Params> }) {
+  const trackingEnabled=proAccountEnabled(process.env);
+  const trackingAvailable=trackingEnabled&&Boolean(customerEmail((await headers()).get("oai-authenticated-user-email")));
   const query = await searchParams;
   const kitDesign = teamDesignQuotePrefill(query);
   const initial = {
@@ -58,7 +63,7 @@ export default async function QuotePage({ searchParams }: { searchParams: Promis
           <p className={styles.kicker}>Your enquiry</p>
           <h2>Request a quotation</h2>
           <p>For clubs, academies, retailers, teams, corporate customers and personal commissions. Product availability and minimum quantities are assessed individually.</p>
-          <ProQuoteForm initial={initial} />
+          <ProQuoteForm initial={initial} trackingEnabled={trackingEnabled} trackingAvailable={trackingAvailable} />
         </div>
       </div>
     </main>

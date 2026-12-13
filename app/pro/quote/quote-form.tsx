@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { TEAM_ROSTER_SESSION_KEY, validateTeamRoster, teamRosterSizeSummary, teamRosterTotal, type TeamRosterEntry } from "@/lib/team-roster";
 import Link from "next/link";
 import { proQuoteDepartments, proQuoteBranding, proQuoteTimelines } from "@/lib/pro-quote";
@@ -8,7 +8,9 @@ import styles from "./quote.module.css";
 
 type QuoteInitial = { department: string; category: string; product: string; quantity?: number; notes?: string; rosterExpected?: boolean };
 
-export default function ProQuoteForm({ initial }: { initial: QuoteInitial }) {
+export default function ProQuoteForm({ initial,trackingEnabled=false,trackingAvailable=false }: { initial: QuoteInitial;trackingEnabled?:boolean;trackingAvailable?:boolean }) {
+  const [tracked,setTracked]=useState(false);
+  const pending=useRef<{id:string;fingerprint:string}|null>(null);
   const [department, setDepartment] = useState(initial.department);
   const [category, setCategory] = useState(initial.category);
   const [product, setProduct] = useState(initial.product);
@@ -81,23 +83,16 @@ export default function ProQuoteForm({ initial }: { initial: QuoteInitial }) {
     setError("");
     try {
       const values = Object.fromEntries(new FormData(form).entries());
-      const response = await fetch("/api/pro/quote", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...values,
-          department,
-          category: currentCategory.title,
-          product,
-          quantity: Number(values.quantity),
-          privacyAcknowledged: values.privacyAcknowledged === "on",
-          roster: roster.length && department === "team-pro" && currentCategory.title === "Team kits" ? roster : undefined,
-        }),
-      });
-      const result = await response.json() as { ok?: boolean; message?: string };
+      const body={...values,department,category:currentCategory.title,product,quantity:Number(values.quantity),privacyAcknowledged:values.privacyAcknowledged==="on",roster:roster.length&&department==="team-pro"&&currentCategory.title==="Team kits"?roster:undefined,trackingRequested:trackingAvailable&&values.trackAccount==="on"};
+      const fingerprint=JSON.stringify(body);
+      if(body.trackingRequested&&(!pending.current||pending.current.fingerprint!==fingerprint))pending.current={id:crypto.randomUUID(),fingerprint};
+      const response=await fetch("/api/pro/quote",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...body,requestId:body.trackingRequested?pending.current?.id:undefined})});
+      const result = await response.json() as { ok?: boolean; message?: string;tracked?:boolean };
       if (!response.ok || result.ok !== true) {
         throw new Error(result.message || "We couldn't send your request. Please try again.");
       }
+      setTracked(result.tracked===true);
+      pending.current=null;
       setSent(true);
       try { window.sessionStorage.removeItem(TEAM_ROSTER_SESSION_KEY); } catch { /* private mode may block storage */ }
     } catch (reason) {
@@ -112,7 +107,8 @@ export default function ProQuoteForm({ initial }: { initial: QuoteInitial }) {
       <span className={styles.successIcon} aria-hidden="true">✓</span>
       <h3>Enquiry received.</h3>
       <p>Your request has been submitted for review. This is not a quotation, confirmed order or payment. Our team can contact you with the next steps.</p>
-      <button type="button" onClick={() => setSent(false)}>Start another enquiry</button>
+      {tracked&&<Link href="/account#professional" prefetch={false}>View this enquiry in your account ↗</Link>}
+      <button type="button" onClick={() => {setSent(false);setTracked(false);setRoster([]);setRosterRequired(false);setRosterMessage("");}}>Start another enquiry</button>
       <Link href={`/collections/${department}`}>Return to {currentDepartment.title}</Link>
     </section>
   );
@@ -215,6 +211,7 @@ export default function ProQuoteForm({ initial }: { initial: QuoteInitial }) {
           <input id="quote-privacy" type="checkbox" name="privacyAcknowledged" required />
           <span>I have read the <Link href="/legal/privacy-policy" target="_blank">privacy notice</Link> and understand that my details will be used to respond to this enquiry.</span>
         </label>
+        {trackingAvailable?<label className={styles.check} htmlFor="quote-account"><input id="quote-account" type="checkbox" name="trackAccount"/><span>Link this new enquiry to my verified KALËTHON account for private status tracking. Use my account email above.</span></label>:trackingEnabled?<p>To track future enquiries, <Link href="/account" prefetch={false}>sign in to your KALËTHON account</Link> before starting the request. Guest enquiries are not linked automatically.</p>:null}
         <div className={styles.honeypot} aria-hidden="true">
           <label>Website<input type="text" name="website" tabIndex={-1} autoComplete="off" /></label>
         </div>

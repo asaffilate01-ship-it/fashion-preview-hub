@@ -35,7 +35,7 @@ export default function DivisionsPage() {
             <h2>{division.name}</h2><p>{division.line}</p>
             <div className={styles.links}>
               {division.departments.map(slug => <Link key={slug} href={"/collections/" + slug}>{getKalethonDepartment(slug)?.title ?? slug} collection <span aria-hidden="true">↗</span></Link>)}
-              {division.mode === "design" && <Link href="/pro/designer">Create your team kit <span aria-hidden="true">↗</span></Link>}
+              {division.mode === "design" && <><Link href="/pro/designer">Create your team kit <span aria-hidden="true">↗</span></Link><Link href="/account#professional" prefetch={false}>Your KALËTHON account <span aria-hidden="true">↗</span></Link></>}
               <Link href={{pathname:"/pro/quote",query:{department:division.departments[0]}}}>Professional enquiry <span aria-hidden="true">↗</span></Link>
             </div>
             <small>{division.mode === "catalogue" ? "Current prices and availability are verified on product pages." : division.mode === "design" ? "Concept designs and quotations require approval before production." : "Not offered for checkout; specifications, samples and applicable testing require approval."}</small>
