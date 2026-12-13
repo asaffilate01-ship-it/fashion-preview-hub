@@ -82,18 +82,22 @@ export async function findOrders(search: string, fulfilment: string, cursor: { c
 export async function getCommerceOverview(sections: readonly AdminSection[]): Promise<CommerceOverview> {
   if (sections.includes("products") || sections.includes("inventory")) await seedCommerceCatalogue();
   const database = await db();
-  const [productsResult, inventoryResult, ordersResult, questionsResult, metrics, salesResult, movementResult] = await Promise.all([
+  const asOf=new Date(),cutoff=new Date(asOf.getTime()-30*86400000).toISOString(),until=asOf.toISOString();
+  const period="julianday(created_at)>=julianday(?) AND julianday(created_at)<=julianday(?)";
+  const paid="payment_status='paid' AND lower(trim(currency))='gbp' AND typeof(total)='integer' AND total>=0";
+  const [productsResult, inventoryResult, ordersResult, questionsResult, metrics, salesResult, movementResult,questionCount] = await Promise.all([
     sections.includes("products") ? database.prepare("SELECT id, sku, slug, name, category, product_type AS productType, description, image, price, compare_at_price AS compareAtPrice, cost, active, featured, track_inventory AS trackInventory, created_at AS createdAt, updated_at AS updatedAt FROM commerce_products ORDER BY active DESC, category, name").all<CommerceProduct>() : null,
     sections.includes("inventory") ? database.prepare("SELECT i.id, i.product_id AS productId, p.name AS productName, i.sku, i.option_name AS optionName, i.size, i.colour, i.stock_on_hand AS stockOnHand, i.stock_reserved AS stockReserved, (i.stock_on_hand - i.stock_reserved) AS available, i.reorder_point AS reorderPoint, i.updated_at AS updatedAt FROM commerce_inventory i JOIN commerce_products p ON p.id = i.product_id ORDER BY available ASC, p.name").all<CommerceInventoryRow>() : null,
     sections.includes("orders") ? database.prepare(`${orderSelect} ORDER BY created_at DESC, id DESC LIMIT 8`).all<CommerceOrder>() : null,
     sections.includes("questions") ? database.prepare("SELECT id, customer_name AS customerName, customer_email AS customerEmail, order_number AS orderNumber, subject, message, status, priority, created_at AS createdAt, updated_at AS updatedAt FROM commerce_questions ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END, created_at DESC LIMIT 100").all<CommerceQuestion>() : null,
-    sections.includes("overview") ? database.prepare("SELECT COALESCE(SUM(CASE WHEN created_at >= datetime('now','-30 days') AND payment_status = 'paid' THEN total ELSE 0 END),0) AS revenue30, SUM(CASE WHEN created_at >= datetime('now','-30 days') AND payment_status = 'paid' THEN 1 ELSE 0 END) AS orders30, SUM(CASE WHEN status NOT IN ('completed','cancelled') THEN 1 ELSE 0 END) AS openOrders FROM commerce_orders").first<{ revenue30: number; orders30: number; openOrders: number }>() : null,
-    sections.includes("overview") ? database.prepare("SELECT substr(created_at,1,10) AS date, SUM(total) AS revenue, COUNT(*) AS orders FROM commerce_orders WHERE created_at >= datetime('now','-30 days') AND payment_status = 'paid' GROUP BY substr(created_at,1,10) ORDER BY date").all<{ date: string; revenue: number; orders: number }>() : null,
+    sections.includes("overview") ? database.prepare("SELECT COALESCE(SUM(CASE WHEN "+paid+" THEN total ELSE 0 END),0) AS revenue30, COALESCE(SUM(CASE WHEN "+paid+" THEN 1 ELSE 0 END),0) AS orders30, COALESCE(SUM(CASE WHEN "+paid+" AND typeof(subtotal)='integer' AND subtotal>=0 THEN subtotal ELSE 0 END),0) AS subtotal30, COALESCE(SUM(CASE WHEN "+paid+" AND (typeof(subtotal)<>'integer' OR subtotal<0) THEN 1 ELSE 0 END),0) AS invalidSubtotal, COALESCE(SUM(CASE WHEN NOT ("+paid+") THEN 1 ELSE 0 END),0) AS excluded30, (SELECT COUNT(*) FROM commerce_orders WHERE status NOT IN ('completed','cancelled','refunded')) AS openOrders FROM commerce_orders WHERE "+period).bind(cutoff,until).first<{revenue30:number;orders30:number;subtotal30:number;invalidSubtotal:number;excluded30:number;openOrders:number}>() : null,
+    sections.includes("overview") ? database.prepare("SELECT date(created_at) AS date,SUM(total) AS revenue,COUNT(*) AS orders FROM commerce_orders WHERE "+period+" AND "+paid+" GROUP BY date(created_at) ORDER BY date").bind(cutoff,until).all<{date:string;revenue:number;orders:number}>() : null,
     sections.includes("inventory") ? database.prepare(`
       SELECT m.id, i.sku, m.quantity, m.movement_type AS movementType, m.note, m.created_at AS createdAt
       FROM commerce_inventory_movements m JOIN commerce_inventory i ON i.id = m.inventory_id
       ORDER BY m.created_at DESC, m.rowid DESC LIMIT 50
     `).all<StockMovement>() : null,
+    sections.includes("questions")?database.prepare("SELECT COUNT(*) AS count FROM commerce_questions WHERE status<>'closed'").first<{count:number}>():null,
   ]);
   const products = rows(productsResult).map((item) => ({ ...item, active: Boolean(item.active), featured: Boolean(item.featured), trackInventory: Boolean(item.trackInventory) }));
   const inventory = rows(inventoryResult);
@@ -101,17 +105,18 @@ export async function getCommerceOverview(sections: readonly AdminSection[]): Pr
   const questions = rows(questionsResult);
   const revenue30 = Number(metrics?.revenue30 ?? 0);
   const orders30 = Number(metrics?.orders30 ?? 0);
-  const productCost = new Map(products.map((product) => [product.id, product.cost]));
-  const grossCostResult = sections.includes("overview") ? await database.prepare("SELECT oi.product_id AS productId, SUM(oi.quantity) AS quantity FROM commerce_order_items oi JOIN commerce_orders o ON o.id = oi.order_id WHERE o.created_at >= datetime('now','-30 days') AND o.payment_status = 'paid' GROUP BY oi.product_id").all<{ productId: string; quantity: number }>() : null;
-  const cost30 = rows(grossCostResult).reduce((sum, item) => sum + (productCost.get(item.productId) ?? 0) * Number(item.quantity), 0);
+  // Historical cost and refund/settlement snapshots are not stored. Do not estimate profit from today's catalogue cost.
+  const paidSubtotal30=metrics&&Number(metrics.invalidSubtotal)===0?Number(metrics.subtotal30):null;
   return {
     kpis: {
       revenue30,
       orders30,
       averageOrder: orders30 ? Math.round(revenue30 / orders30) : 0,
-      grossProfit30: Math.max(0, revenue30 - cost30),
+      grossProfit30: null,
+      paidSubtotal30,
+      excluded30: Number(metrics?.excluded30??0),
       openOrders: Number(metrics?.openOrders ?? 0),
-      openQuestions: questions.filter((item) => item.status !== "closed").length,
+      openQuestions: Number(questionCount?.count??0),
       lowStock: inventory.filter((item) => item.available > 0 && item.available <= item.reorderPoint).length,
       outOfStock: inventory.filter((item) => item.available <= 0).length,
     },

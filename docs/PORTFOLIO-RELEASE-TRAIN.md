@@ -56,3 +56,6 @@ Owner-only read-only schema contract inventory and division PWA offline fallback
 
 ## Consolidated Teams & Pro account
 Main-site explicit opt-in professional enquiry tracking and immutable submission ownership (P5/P6/P9/P10), bounded body reads, separate migration, status-only API and private UI. No historical guest claims, cross-app account linking or new standalone Teams service. See [professional account](PRO-ACCOUNT.md).
+
+## Operational metrics integrity
+P12/P3: exact rolling-window paid GBP records, subtotal and exclusion counts; do not claim profit without historical cost/refund/settlement evidence. Full inbox count separated from displayed page. See COMMERCE-GUARDRAILS.md.
