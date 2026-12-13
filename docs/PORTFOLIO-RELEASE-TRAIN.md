@@ -59,3 +59,6 @@ Main-site explicit opt-in professional enquiry tracking and immutable submission
 
 ## Operational metrics integrity
 P12/P3: exact rolling-window paid GBP records, subtotal and exclusion counts; do not claim profit without historical cost/refund/settlement evidence. Full inbox count separated from displayed page. See COMMERCE-GUARDRAILS.md.
+
+## Main-site membership trial
+P6/P11: separate opted-in account membership, auditable events and non-redeemable test-only order-linked credit/void ledger; owner review and existing Stripe read-only evidence. No live rewards or redemption. See [membership trial](MEMBERSHIP-TRIAL.md).
