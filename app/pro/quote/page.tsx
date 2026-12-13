@@ -12,6 +12,7 @@ import styles from "./quote.module.css";
 
 export const metadata: Metadata = {
   title: "Custom & Wholesale Enquiries",
+  referrer:"no-referrer",
   description: "Discuss KALËTHON professional team kits, sublimation, combat equipment, luxury leather goods and wholesale apparel.",
   alternates: { canonical: "/pro/quote" },
 };
@@ -33,6 +34,9 @@ export default async function QuotePage({ searchParams }: { searchParams: Promis
     quantity: kitDesign?.quantity ?? 25,
     notes: kitDesign?.notes ?? "",
     rosterExpected: kitDesign?.rosterExpected ?? false,
+    handoffExpected: kitDesign?.handoffExpected??false,
+    handoffId: kitDesign?.handoffId??null,
+    publicKey: kitDesign?.publicKey??"",
   };
 
   return (

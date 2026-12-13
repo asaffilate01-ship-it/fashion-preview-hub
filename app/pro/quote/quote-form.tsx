@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { TEAM_ROSTER_SESSION_KEY, validateTeamRoster, teamRosterSizeSummary, teamRosterTotal, type TeamRosterEntry } from "@/lib/team-roster";
 import Link from "next/link";
+import {TEAM_DESIGN_HANDOFF_KEY,readTeamDesignHandoff,teamDesignQuoteNotes} from "@/lib/team-designer";
 import { proQuoteDepartments, proQuoteBranding, proQuoteTimelines } from "@/lib/pro-quote";
 import styles from "./quote.module.css";
 
-type QuoteInitial = { department: string; category: string; product: string; quantity?: number; notes?: string; rosterExpected?: boolean };
+type QuoteInitial = { department: string; category: string; product: string; quantity?: number; notes?: string; rosterExpected?: boolean;handoffExpected?:boolean;handoffId?:string|null;publicKey?:string };
 
 export default function ProQuoteForm({ initial,trackingEnabled=false,trackingAvailable=false }: { initial: QuoteInitial;trackingEnabled?:boolean;trackingAvailable?:boolean }) {
   const [tracked,setTracked]=useState(false);
@@ -18,11 +19,14 @@ export default function ProQuoteForm({ initial,trackingEnabled=false,trackingAva
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
   const [roster, setRoster] = useState<TeamRosterEntry[]>([]);
+  const [notes,setNotes]=useState(initial.notes??"");
+  const [designRequired,setDesignRequired]=useState(Boolean(initial.handoffExpected));
+  const [designMessage,setDesignMessage]=useState(initial.handoffExpected?"Loading private kit draft…":"");
   const [rosterRequired, setRosterRequired] = useState(Boolean(initial.rosterExpected));
   const [rosterMessage, setRosterMessage] = useState(initial.rosterExpected ? "Loading the roster from this browser…" : "");
 
   useEffect(() => {
-    if (!initial.rosterExpected) return;
+    if (initial.handoffExpected||!initial.rosterExpected) return;
     const timer = window.setTimeout(() => {
       try {
         const raw = window.sessionStorage.getItem(TEAM_ROSTER_SESSION_KEY);
@@ -41,7 +45,20 @@ export default function ProQuoteForm({ initial,trackingEnabled=false,trackingAva
       }
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [initial.rosterExpected]);
+  }, [initial.rosterExpected,initial.handoffExpected]);
+
+  useEffect(()=>{
+    if(!initial.handoffExpected)return;
+    const timer=window.setTimeout(()=>{try{
+      const draft=readTeamDesignHandoff(window.sessionStorage.getItem(TEAM_DESIGN_HANDOFF_KEY),initial.handoffId??null,initial.publicKey??"",Date.now());
+      const rows=validateTeamRoster(draft.roster),summary=teamDesignQuoteNotes(draft.design);
+      if(summary.product!==initial.product||summary.quantity!==initial.quantity||initial.department!=="team-pro"||initial.category!=="Team kits"||(initial.rosterExpected&&!rows.length)||teamRosterTotal(rows)>summary.quantity)throw Error("Private kit draft does not match the enquiry.");
+      setNotes(summary.notes);setRoster(rows);setRosterRequired(rows.length>0);setRosterMessage(rows.length?rows.length+" player entries attached privately.":"");setDesignRequired(false);setDesignMessage("Private kit design attached from this tab. Review requirements before submitting.");
+    }catch(e){setDesignMessage(e instanceof Error?e.message:"Private draft unavailable.");}},0);
+    return ()=>window.clearTimeout(timer);
+  },[initial.handoffExpected,initial.handoffId,initial.publicKey,initial.product,initial.quantity,initial.department,initial.category,initial.rosterExpected]);
+
+  function discardDesign(){setDesignRequired(false);setDesignMessage("Private kit draft removed. Enter your own requirements.");setNotes("");setRoster([]);setRosterRequired(false);setRosterMessage("");try{window.sessionStorage.removeItem(TEAM_DESIGN_HANDOFF_KEY);window.sessionStorage.removeItem(TEAM_ROSTER_SESSION_KEY);}catch{/* browser storage blocked */}}
 
   const currentDepartment = proQuoteDepartments.find((entry) => entry.slug === department) ?? proQuoteDepartments[0];
   const currentCategory = currentDepartment.categories.find((entry) => entry.title === category) ?? currentDepartment.categories[0];
@@ -54,6 +71,7 @@ export default function ProQuoteForm({ initial,trackingEnabled=false,trackingAva
     setProduct("");
     setError("");
     if (next.slug !== "team-pro") {
+      if(initial.handoffExpected)discardDesign();
       setRoster([]);
       setRosterRequired(false);
       setRosterMessage("Player roster removed because this is not a Team & Pro kit enquiry.");
@@ -65,6 +83,7 @@ export default function ProQuoteForm({ initial,trackingEnabled=false,trackingAva
     setProduct("");
     setError("");
     if (currentDepartment.slug !== "team-pro" || value !== "Team kits") {
+      if(initial.handoffExpected)discardDesign();
       setRoster([]);
       setRosterRequired(false);
       setRosterMessage("Player roster removed because the category changed.");
@@ -74,6 +93,7 @@ export default function ProQuoteForm({ initial,trackingEnabled=false,trackingAva
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
+    if(designRequired){setError("Reattach the private kit draft or explicitly continue without it.");return;}
     if (rosterRequired && roster.length === 0) {
       setError("The kit roster must be reattached from the designer or explicitly removed before submitting.");
       return;
@@ -94,7 +114,7 @@ export default function ProQuoteForm({ initial,trackingEnabled=false,trackingAva
       setTracked(result.tracked===true);
       pending.current=null;
       setSent(true);
-      try { window.sessionStorage.removeItem(TEAM_ROSTER_SESSION_KEY); } catch { /* private mode may block storage */ }
+      try { window.sessionStorage.removeItem(TEAM_ROSTER_SESSION_KEY);window.sessionStorage.removeItem(TEAM_DESIGN_HANDOFF_KEY); } catch { /* private mode may block storage */ }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "We couldn't send your request. Please try again.");
     } finally {
@@ -108,7 +128,7 @@ export default function ProQuoteForm({ initial,trackingEnabled=false,trackingAva
       <h3>Enquiry received.</h3>
       <p>Your request has been submitted for review. This is not a quotation, confirmed order or payment. Our team can contact you with the next steps.</p>
       {tracked&&<Link href="/account#professional" prefetch={false}>View this enquiry in your account ↗</Link>}
-      <button type="button" onClick={() => {setSent(false);setTracked(false);setRoster([]);setRosterRequired(false);setRosterMessage("");}}>Start another enquiry</button>
+      <button type="button" onClick={() => {setSent(false);setTracked(false);setRoster([]);setRosterRequired(false);setRosterMessage("");setDesignRequired(false);setDesignMessage("");setNotes("");}}>Start another enquiry</button>
       <Link href={`/collections/${department}`}>Return to {currentDepartment.title}</Link>
     </section>
   );
@@ -152,6 +172,7 @@ export default function ProQuoteForm({ initial,trackingEnabled=false,trackingAva
         </label>
       </fieldset>
 
+      {designMessage&&<section className={styles.attachedRoster} aria-label="Private kit draft"><h3>Kit design handoff</h3><p role="status">{designMessage}</p><div className={styles.rosterHandoffActions}><Link href="/pro/designer">Return to kit designer</Link><button type="button" onClick={discardDesign}>Continue without private kit draft</button></div></section>}
       {(rosterRequired || roster.length > 0 || Boolean(rosterMessage)) && (
         <section className={styles.attachedRoster} aria-label="Team roster handoff">
           <h3>Player roster</h3>
@@ -205,7 +226,7 @@ export default function ProQuoteForm({ initial,trackingEnabled=false,trackingAva
       <fieldset>
         <legend>03 / Requirements</legend>
         <label htmlFor="quote-notes">Colours, materials, club crest, personalisation and other details <small>Optional</small>
-          <textarea id="quote-notes" name="notes" rows={8} maxLength={1500} defaultValue={initial.notes ?? ""} placeholder="Tell us about your preferred fabrics, logo placement, sizes, artwork or special requirements. Artwork files can be discussed after your enquiry." />
+          <textarea id="quote-notes" name="notes" rows={8} maxLength={1500} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Tell us about your preferred fabrics, logo placement, sizes, artwork or special requirements. Artwork files can be discussed after your enquiry." />
         </label>
         <label className={styles.check} htmlFor="quote-privacy">
           <input id="quote-privacy" type="checkbox" name="privacyAcknowledged" required />

@@ -51,8 +51,8 @@ test("quote page safely prepopulates kit details from designer handoff", async (
   assert.equal(response.status, 200);
   const html = await response.text();
   assert.match(html, /Team &amp; Pro visual design brief|Team &amp; Pro visual design brief/i);
-  assert.match(html, /Junior United/);
-  assert.match(html, /Sample player number: 17/);
+  assert.doesNotMatch(html, /Junior United|Smith/);
+  assert.match(html, /Sample player number: 10/);
   assert.match(html, /Estimated kits: 38/);
   assert.match(html, /Base colour: Navy/);
   assert.match(html, /Trim colour: Gold/);
@@ -67,7 +67,7 @@ test("designer handoff validates all values before quote prefill", () => {
   assert.match(model, /getDesignQuotePrefill|teamDesignQuotePrefill/);
   assert.match(model, /not an approved production specification/);
   const form = source("app/pro/quote/quote-form.tsx");
-  assert.match(form, /defaultValue=\{initial\.notes/);
+  assert.match(form, /value=\{notes\}/);
   assert.match(form, /defaultValue=\{initial\.quantity/);
 });
 

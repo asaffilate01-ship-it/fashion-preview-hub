@@ -78,6 +78,8 @@ export function normaliseTeamDesign(input: unknown): TeamDesign {
   };
 }
 
+export const TEAM_DESIGN_HANDOFF_KEY="kalethon-team-design-handoff-v2";
+export function teamDesignPublicKey(design:TeamDesign){const d=normaliseTeamDesign(design);return JSON.stringify([d.sport,d.primary,d.secondary,d.pattern,d.quantity]);}
 export function teamDesignQuoteHref(design: TeamDesign): string {
   const safe = normaliseTeamDesign(design);
   const sport = teamSports.find((item) => item.id === safe.sport)!;
@@ -90,16 +92,13 @@ export function teamDesignQuoteHref(design: TeamDesign): string {
     primary: safe.primary,
     secondary: safe.secondary,
     pattern: safe.pattern,
-    teamName: safe.teamName,
-    playerName: safe.playerName,
-    playerNumber: safe.playerNumber,
+    design: "1",
     quantity: String(safe.quantity),
   }).toString();
 }
 
-export function teamDesignQuotePrefill(query: Record<string, string | string[] | undefined>) {
-  if (query.source !== "kit-designer" || query.department !== "team-pro") return null;
-  const safe = normaliseTeamDesign(query);
+export function teamDesignQuoteNotes(design:TeamDesign) {
+  const safe=normaliseTeamDesign(design);
   const sport = teamSports.find((item) => item.id === safe.sport)!;
   const primary = teamColours.find((item) => item.id === safe.primary)!;
   const secondary = teamColours.find((item) => item.id === safe.secondary)!;
@@ -116,5 +115,21 @@ export function teamDesignQuotePrefill(query: Record<string, string | string[] |
     "Estimated kits: " + safe.quantity,
     "Please confirm materials, crest/sponsor artwork, roster, size quantities, lead time and a production proof before ordering.",
   ].join("\n");
-  return { quantity: safe.quantity, notes, product: sport.product, rosterExpected: query.roster === "1" };
+  return {quantity:safe.quantity,notes,product:sport.product};
+}
+export function teamDesignQuotePrefill(query:Record<string,string|string[]|undefined>){
+ if(query.source!=="kit-designer"||query.department!=="team-pro")return null;
+ // Never reflect personal URL parameters. Old links retain only non-personal selections.
+ const safe=normaliseTeamDesign({sport:query.sport,primary:query.primary,secondary:query.secondary,pattern:query.pattern,quantity:query.quantity});
+ const handoffExpected=query.design==="1";
+ const handoffId=typeof query.handoff==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(query.handoff)?query.handoff:null;
+ return {...teamDesignQuoteNotes(safe),rosterExpected:query.roster==="1",handoffExpected,handoffId,publicKey:teamDesignPublicKey(safe)};
+}
+export function readTeamDesignHandoff(raw:string|null,id:string|null,publicKey:string,now:number){
+ if(!raw||raw.length>16000||!id)throw Error("Private kit draft was not found in this tab.");
+ let entry:Record<string,unknown>;try{const parsed:unknown=JSON.parse(raw);if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))throw Error();entry=parsed as Record<string,unknown>;}catch{throw Error("Private kit draft is invalid.");}
+ if(entry.version!==2||entry.id!==id||typeof entry.savedAt!=="number"||!Number.isSafeInteger(entry.savedAt)||entry.savedAt>now||now-entry.savedAt>2*60*60*1000||!entry.design||typeof entry.design!=="object"||!Array.isArray(entry.roster))throw Error("Private kit draft expired or did not match this enquiry.");
+ const design=normaliseTeamDesign(entry.design);
+ if(teamDesignPublicKey(design)!==publicKey)throw Error("Private kit draft no longer matches the selected design.");
+ return {design,roster:entry.roster as unknown[]};
 }

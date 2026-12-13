@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
 import TeamRosterEditor from "./team-roster-editor";
 import { TEAM_ROSTER_SESSION_KEY, TEAM_ROSTER_DRAFT_VERSION, validateTeamRoster, teamRosterTotal, type TeamRosterEntry } from "@/lib/team-roster";
 import {
   defaultTeamDesign, normaliseTeamDesign, teamColours, teamPatterns, teamSports,
-  teamDesignQuoteHref, type TeamDesign, type TeamColour, type TeamPattern, type TeamSport,
+  teamDesignQuoteHref, TEAM_DESIGN_HANDOFF_KEY, type TeamDesign, type TeamColour, type TeamPattern, type TeamSport,
 } from "@/lib/team-designer";
 import styles from "./designer.module.css";
 
@@ -80,6 +81,7 @@ function KitMockup({ design, side }: { design: TeamDesign; side: "front" | "back
 }
 
 export default function TeamKitDesigner() {
+  const router=useRouter();
   const [design, setDesign] = useState<TeamDesign>(defaultTeamDesign);
   const [draftMessage, setDraftMessage] = useState("");
   const [roster, setRoster] = useState<TeamRosterEntry[]>([]);
@@ -132,27 +134,17 @@ export default function TeamKitDesigner() {
   };
 
   const effectiveQuantity = Math.max(design.quantity || 0, assignedKits);
-  const quoteHref = teamDesignQuoteHref({ ...design, playerName: roster.length ? "PLAYER" : design.playerName, playerNumber: roster.length ? "10" : design.playerNumber, quantity: effectiveQuantity }) + (roster.length ? "&roster=1" : "");
-  const continueToQuote = (event: React.MouseEvent<HTMLAnchorElement>) => {
-    if (rosterError) {
-      event.preventDefault();
-      setDraftMessage(rosterError);
-      return;
-    }
-    try {
-      if (roster.length) {
-        window.sessionStorage.setItem(TEAM_ROSTER_SESSION_KEY, JSON.stringify({
-          version: TEAM_ROSTER_DRAFT_VERSION,
-          savedAt: Date.now(),
-          roster: validateTeamRoster(roster),
-        }));
-      } else {
-        window.sessionStorage.removeItem(TEAM_ROSTER_SESSION_KEY);
-      }
-    } catch {
-      event.preventDefault();
-      setDraftMessage("Your browser cannot pass the roster to the quote form. Please enable session storage or clear the roster.");
-    }
+  const quoteHref=teamDesignQuoteHref({...design,quantity:effectiveQuantity})+(roster.length?"&roster=1":"");
+  const continueToQuote=(event:React.MouseEvent<HTMLAnchorElement>)=>{
+    event.preventDefault();
+    if(rosterError){setDraftMessage(rosterError);return;}
+    if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey){setDraftMessage("Continue in this tab to transfer your private design.");return;}
+    try{
+      const id=crypto.randomUUID();
+      window.sessionStorage.setItem(TEAM_DESIGN_HANDOFF_KEY,JSON.stringify({version:2,id,savedAt:Date.now(),design:normaliseTeamDesign({...design,quantity:effectiveQuantity}),roster:validateTeamRoster(roster)}));
+      window.sessionStorage.removeItem(TEAM_ROSTER_SESSION_KEY);
+      router.push(quoteHref+"&handoff="+id);
+    }catch{setDraftMessage("Private kit draft could not be transferred. Enable browser session storage or start a manual enquiry.");}
   };
 
   return (
@@ -234,7 +226,7 @@ export default function TeamKitDesigner() {
           {assignedKits > design.quantity && <p className={styles.rosterInfo}>
             Estimated kit quantity will increase to {assignedKits} to cover the player roster.
           </p>}
-          <Link className={styles.quoteButton} href={quoteHref} onClick={continueToQuote}
+          <Link className={styles.quoteButton} href={quoteHref} prefetch={false} onClick={continueToQuote}
             aria-disabled={Boolean(rosterError)}>Continue to quotation <span aria-hidden="true">↗</span></Link>
           <div className={styles.secondaryActions}>
             <button type="button" onClick={save}>Save in this browser</button>
@@ -243,11 +235,12 @@ export default function TeamKitDesigner() {
             <button type="button" onClick={() => {
               window.localStorage.removeItem(storageKey);
               window.sessionStorage.removeItem(TEAM_ROSTER_SESSION_KEY);
+              window.sessionStorage.removeItem(TEAM_DESIGN_HANDOFF_KEY);
               setDraftMessage("Saved drafts cleared from this browser.");
             }}>Delete saved draft</button>
           </div>
           <p className={styles.feedback} role="status" aria-live="polite">{draftMessage}</p>
-          <p className={styles.caution}>No payment is taken. This is not a manufacturing-ready pattern,
+          <p className={styles.caution}>Drafts saved in this browser may contain player details; delete them on a shared device. No payment is taken. This is not a manufacturing-ready pattern,
             official club crest, licensed kit, or confirmed order. A quote and artwork approval are required.</p>
         </div>
       </section>

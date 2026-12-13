@@ -21,6 +21,7 @@ export default function manifest(): MetadataRoute.Manifest {
       { name: "Shop KALËTHON", short_name: "Shop", url: "/#pieces", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
       { name: "All KALËTHON divisions", short_name: "Divisions", url: "/divisions", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
       { name: "Private account", short_name: "Account", url: "/account", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
+      { name: "Teams & Pro kit designer", short_name: "Team kits", url: "/pro/designer", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
       { name: "Virtual viewing room", short_name: "Try on", url: "/try-on", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
     ],
   };
