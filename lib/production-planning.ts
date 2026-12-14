@@ -53,8 +53,10 @@ export type ProductionApprovedProof = {
 };
 
 export class ProductionPlanError extends Error {
-  constructor(message: string, readonly code: "invalid" | "conflict" | "not_found" | "unavailable" = "invalid") {
+  readonly code: "invalid" | "conflict" | "not_found" | "unavailable";
+  constructor(message: string, code: "invalid" | "conflict" | "not_found" | "unavailable" = "invalid") {
     super(message);
+    this.code = code;
     this.name = "ProductionPlanError";
   }
 }

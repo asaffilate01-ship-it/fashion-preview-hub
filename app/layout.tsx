@@ -3,6 +3,7 @@ import "./globals.css";
 import CookieConsent from "@/components/cookie-consent";
 import BagProvider from "@/components/bag-provider";
 import SiteTools from "@/components/site-tools";
+import InstallProvider from "@/components/install-provider";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -110,9 +111,11 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
         <BagProvider>
-          {children}
-          <SiteTools />
-          <CookieConsent />
+          <InstallProvider>
+            {children}
+            <SiteTools />
+            <CookieConsent />
+          </InstallProvider>
         </BagProvider>
       </body>
     </html>

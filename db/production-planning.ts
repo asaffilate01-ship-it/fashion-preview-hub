@@ -129,26 +129,34 @@ export async function updateProductionPlan(raw: unknown, actor: string) {
       ", quality=" + input.qualityChecked,
     "Target " + input.targetDate,
   ].join("; ");
+  const eventId = crypto.randomUUID();
+  const releaseGuard = input.status === "ready_for_release"
+    ? " AND EXISTS (SELECT 1 FROM commerce_pro_proofs pf WHERE pf.id=commerce_production_plans.proof_id AND pf.quote_question_id=commerce_production_plans.quote_question_id AND pf.status='customer_approved' AND pf.version=? AND pf.artwork_path=? AND length(trim(pf.artwork_path))>0 AND pf.version=(SELECT MAX(n.version) FROM commerce_pro_proofs n WHERE n.quote_question_id=pf.quote_question_id))"
+    : "";
+  const releaseArgs = input.status === "ready_for_release" ? [existing.proofVersion, existing.artworkPath] : [];
+  // The audit event is admitted only against the expected plan and current proof, then
+  // the update consumes that unique event in the same atomic D1 batch. A losing writer
+  // cannot attach its event to another writer's next revision.
   const result = await db.batch([
+    db.prepare(
+      "INSERT INTO commerce_production_events (id, plan_id, action, actor, detail, created_at)" +
+      " SELECT ?, id, ?, ?, ?, ? FROM commerce_production_plans WHERE id = ? AND version = ? AND status = ?" + releaseGuard
+    ).bind(eventId, existing.status === input.status ? "updated" : "stage_changed",
+      actor, detail, now, input.planId, input.expectedVersion, existing.status, ...releaseArgs),
     db.prepare(
       "UPDATE commerce_production_plans SET supplier = ?, target_date = ?, notes = ?, status = ?," +
       " supplier_confirmed = ?, technical_checked = ?, commercial_checked = ?, quality_checked = ?," +
-      " version = version + 1, updated_by = ?, updated_at = ?" +
-      " WHERE id = ? AND version = ? AND status = ?"
+      " version = version + 1, updated_by = ?, updated_at = ?"+
+      " WHERE id = ? AND version = ? AND status = ? AND EXISTS (SELECT 1 FROM commerce_production_events e WHERE e.id=? AND e.plan_id=commerce_production_plans.id)"
     ).bind(
       input.supplier, input.targetDate, input.notes, input.status,
       input.supplierConfirmed ? 1 : 0, input.technicalChecked ? 1 : 0,
       input.commercialChecked ? 1 : 0, input.qualityChecked ? 1 : 0,
-      actor, now, input.planId, input.expectedVersion, existing.status,
+      actor, now, input.planId, input.expectedVersion, existing.status, eventId,
     ),
-    db.prepare(
-      "INSERT INTO commerce_production_events (id, plan_id, action, actor, detail, created_at)" +
-      " SELECT ?, id, ?, ?, ?, ? FROM commerce_production_plans WHERE id = ? AND version = ?"
-    ).bind(crypto.randomUUID(), existing.status === input.status ? "updated" : "stage_changed",
-      actor, detail, now, input.planId, input.expectedVersion + 1),
   ]);
   if (Number(result[0]?.meta?.changes ?? 0) !== 1 || Number(result[1]?.meta?.changes ?? 0) !== 1) {
-    throw new ProductionPlanError("This plan changed during editing. Refresh and try again.", "conflict");
+    throw new ProductionPlanError("This plan or its approved artwork changed during editing. Refresh and review again.", "conflict");
   }
   return { id: input.planId, version: input.expectedVersion + 1, status: input.status };
 }
