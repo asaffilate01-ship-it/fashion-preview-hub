@@ -27,13 +27,14 @@ export default async function QuotePage({ searchParams }: { searchParams: Promis
   const query = await searchParams;
   const clean=sanitiseLegacyTeamQuoteUrl(query);if(clean)redirect(clean);
   const kitDesign = teamDesignQuotePrefill(query);
+  const repeatQuantity=query.source==="repeat-enquiry"&&typeof query.quantity==="string"&&/^[1-9][0-9]{0,4}$/.test(query.quantity)&&Number(query.quantity)<=10000?Number(query.quantity):null;
   const initial = {
     ...getProQuoteSelection({
       department: single(query.department),
       category: single(query.category),
       product: single(query.product),
     }),
-    quantity: kitDesign?.quantity ?? 25,
+    quantity: kitDesign?.quantity ?? repeatQuantity ?? 25,
     notes: kitDesign?.notes ?? "",
     rosterExpected: kitDesign?.rosterExpected ?? false,
     handoffExpected: kitDesign?.handoffExpected??false,
@@ -68,6 +69,7 @@ export default async function QuotePage({ searchParams }: { searchParams: Promis
         <div className={styles.formPanel}>
           <p className={styles.kicker}>Your enquiry</p>
           <h2>Request a quotation</h2>
+          {repeatQuantity!==null&&<p>Similar enquiry: only the range and estimated quantity are carried over. Enter current details and request a fresh quotation; previous prices, artwork approvals, rosters and terms are not reused.</p>}
           <p>For clubs, academies, retailers, teams, corporate customers and personal commissions. Product availability and minimum quantities are assessed individually.</p>
           <ProQuoteForm initial={initial} trackingEnabled={trackingEnabled} trackingAvailable={trackingAvailable} />
         </div>
