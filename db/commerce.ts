@@ -44,7 +44,7 @@ export async function seedCommerceCatalogue() {
   await database.batch(statements);
 }
 
-const inventoryHoldSql = "COALESCE((SELECT CASE WHEN value LIKE 'reconciled: %' THEN '' ELSE id END FROM commerce_order_changes WHERE order_id=commerce_orders.id AND field='inventory' ORDER BY rowid DESC LIMIT 1),'')";
+const inventoryHoldSql = "COALESCE((SELECT id FROM commerce_order_changes WHERE order_id=commerce_orders.id AND field='safety' ORDER BY rowid DESC LIMIT 1),(SELECT CASE WHEN value LIKE 'reconciled: %' THEN '' ELSE id END FROM commerce_order_changes WHERE order_id=commerce_orders.id AND field='inventory' ORDER BY rowid DESC LIMIT 1),'')";
 
 const orderSelect = `SELECT id, order_number AS orderNumber, status, payment_status AS paymentStatus, fulfilment_status AS fulfilmentStatus,
         COALESCE((SELECT id FROM commerce_order_changes WHERE order_id = commerce_orders.id AND field = 'status'
@@ -263,9 +263,9 @@ export async function updateCommerceOrder(id: string, field: string, previous: s
 // Audited acknowledgement, not a stock adjustment or refund.
 export async function resolveInventoryHold(id:string,revision:string,evidence:string,actor:string){
   const note=evidence.trim();
-  if(!id||!revision||note.length<15||note.length>500)throw Error("Enter an inventory reconciliation reference and explanation (15–500 characters).");
+  if(!id||!revision||revision.startsWith("safety:")||note.length<15||note.length>500)throw Error("Enter an inventory reconciliation reference and explanation (15–500 characters).");
   const database=await db();
-  const result=await database.prepare("INSERT INTO commerce_order_changes (id,order_id,field,previous,value,actor,created_at) SELECT ?,id,'inventory','hold',?,?,? FROM commerce_orders WHERE id=? AND "+inventoryHoldSql+"=?").bind(crypto.randomUUID(),"reconciled: "+note,actor,new Date().toISOString(),id,revision).run();
+  const result=await database.prepare("INSERT INTO commerce_order_changes (id,order_id,field,previous,value,actor,created_at) SELECT ?,id,'inventory','hold',?,?,? FROM commerce_orders WHERE id=? AND "+inventoryHoldSql+"=? AND NOT EXISTS(SELECT 1 FROM commerce_order_changes h WHERE h.order_id=commerce_orders.id AND h.field='safety')").bind(crypto.randomUUID(),"reconciled: "+note,actor,new Date().toISOString(),id,revision).run();
   return result.meta?.changes===1;
 }
 
