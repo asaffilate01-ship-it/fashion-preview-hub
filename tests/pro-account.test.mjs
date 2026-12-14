@@ -23,7 +23,7 @@ test("explicit verified identity and strict cursor",()=>{
 });
 function fixture(){
  const sql=new DatabaseSync(":memory:");
- sql.exec("CREATE TABLE commerce_questions(id TEXT PRIMARY KEY,customer_name TEXT,customer_email TEXT,order_number TEXT,subject TEXT,message TEXT,status TEXT,priority TEXT,created_at TEXT,updated_at TEXT);CREATE TABLE commerce_trade_prices(id TEXT PRIMARY KEY,quote_question_id TEXT,revision INT,status TEXT,valid_until TEXT);CREATE TABLE commerce_trade_price_reviews(price_id TEXT,status TEXT,token_expires_at TEXT,id TEXT);CREATE TABLE commerce_pro_proofs(quote_question_id TEXT,version INT,status TEXT,id TEXT);CREATE TABLE commerce_trade_handovers(id TEXT,quote_question_id TEXT UNIQUE,buyer_email TEXT,source_price_id TEXT,source_review_id TEXT,status TEXT,buyer_details_reviewed INT,vat_treatment_reviewed INT,payment_terms_reviewed INT,specification_reviewed INT);CREATE TABLE commerce_production_plans(quote_question_id TEXT UNIQUE,proof_id TEXT,status TEXT,supplier_confirmed INT,technical_checked INT,commercial_checked INT,quality_checked INT,target_date TEXT);");
+ sql.exec("CREATE TABLE commerce_questions(id TEXT PRIMARY KEY,customer_name TEXT,customer_email TEXT,order_number TEXT,subject TEXT,message TEXT,status TEXT,priority TEXT,created_at TEXT,updated_at TEXT);CREATE TABLE commerce_trade_prices(id TEXT PRIMARY KEY,quote_question_id TEXT,revision INT,status TEXT,valid_until TEXT);CREATE TABLE commerce_trade_price_reviews(price_id TEXT,status TEXT,token_expires_at TEXT,id TEXT);CREATE TABLE commerce_pro_proofs(quote_question_id TEXT,version INT,status TEXT,id TEXT,artwork_path TEXT DEFAULT 'approved-artwork.svg');CREATE TABLE commerce_trade_handovers(id TEXT,quote_question_id TEXT UNIQUE,buyer_email TEXT,source_price_id TEXT,source_review_id TEXT,status TEXT,buyer_details_reviewed INT,vat_treatment_reviewed INT,payment_terms_reviewed INT,specification_reviewed INT);CREATE TABLE commerce_production_plans(quote_question_id TEXT UNIQUE,proof_id TEXT,status TEXT,supplier_confirmed INT,technical_checked INT,commercial_checked INT,quality_checked INT,target_date TEXT);");
  sql.exec(readFileSync(new URL("../db/migrations/20261213_pro_account.sql",import.meta.url),"utf8"));
  const db={prepare(q){const s=sql.prepare(q);const b=(args=[])=>({bind(...a){return b(a)},first:()=>s.get(...args)??null,all:()=>({results:s.all(...args)}),run:()=>({meta:s.run(...args)})});return b();},batch(statements){sql.exec("BEGIN");try{const r=statements.map(s=>s.run());sql.exec("COMMIT");return r;}catch(e){sql.exec("ROLLBACK");throw e;}}};
  return {sql,db};
@@ -76,12 +76,15 @@ test("main-site professional account projects current handover and planning only
  const q=sql.prepare("SELECT question_id FROM commerce_pro_account_links WHERE id=?").get(created.reference).question_id;
  sql.prepare("INSERT INTO commerce_trade_prices VALUES(?,?,?,?,?)").run("current",q,1,"review_ready","2027-01-01");
  sql.prepare("INSERT INTO commerce_trade_price_reviews VALUES(?,?,?,?)").run("current","accepted",null,"review-private");
- sql.prepare("INSERT INTO commerce_pro_proofs VALUES(?,?,?,?)").run(q,1,"customer_approved","proof-private");
+ sql.prepare("INSERT INTO commerce_pro_proofs(quote_question_id,version,status,id) VALUES(?,?,?,?)").run(q,1,"customer_approved","proof-private");
  sql.prepare("INSERT INTO commerce_trade_handovers VALUES(?,?,?,?,?,?,?,?,?,?)").run("handover-private",q,email,"current","review-private","ready_for_invoice_review",1,1,1,1);
  sql.prepare("INSERT INTO commerce_production_plans VALUES(?,?,?,?,?,?,?,?)").run(q,"proof-private","ready_for_release",1,1,1,1,"2027-01-01");
  let row=(await listTrackedQuotes(db,email,null,now)).requests[0];assert.equal(row.commercial,"invoice-preparation-review");assert.equal(row.production,"release-planning-review");
  assert.doesNotMatch(JSON.stringify(row),/handover-private|review-private|proof-private|2027-01-01|buyer@example/);
- sql.prepare("INSERT INTO commerce_pro_proofs VALUES(?,?,?,?)").run(q,2,"draft","new-proof");
+ sql.exec("UPDATE commerce_pro_proofs SET artwork_path=''");
+ assert.equal((await listTrackedQuotes(db,email,null,now)).requests[0].production,"requires-review");
+ sql.exec("UPDATE commerce_pro_proofs SET artwork_path='approved-artwork.svg'");
+ sql.prepare("INSERT INTO commerce_pro_proofs(quote_question_id,version,status,id) VALUES(?,?,?,?)").run(q,2,"draft","new-proof");
  row=(await listTrackedQuotes(db,email,null,now)).requests[0];assert.equal(row.production,"requires-review");assert.notEqual(row.commercial,"invoice-preparation-review");
  sql.prepare("INSERT INTO commerce_trade_prices VALUES(?,?,?,?,?)").run("new-price",q,2,"draft","2027-02-01");
  row=(await listTrackedQuotes(db,email,null,now)).requests[0];assert.equal(row.commercial,"requires-review");
