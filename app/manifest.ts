@@ -4,6 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "KALËTHON — Poise in motion",
     short_name: "KALËTHON",
+    id: "/",
     description: "Premium British sport-to-city clothing, finished colourways and private virtual try-on.",
     start_url: "/",
     scope: "/",

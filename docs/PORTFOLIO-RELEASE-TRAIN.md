@@ -83,3 +83,6 @@ P1/P4/P6/P12: exact proof recheck and unique audit-event gate in atomic producti
 
 ## Full supplier invoice evidence
 P4/P12: owner-independent evidence review links acknowledged supplier order, approved amount and independently counted full posted receipt; blocks mismatches, duplicate references and recorded safety holds; exception route. Explicit migration and activation flag. No accounts payable/payment or tax posting.
+
+## Main-site installable web app
+P5/P7/P1: discoverable installation route, browser-controlled explicit install prompt, platform instructions, stable manifest identity and credential-free static offline shell. No separate Teams app or native store build. See [PWA install](PWA-INSTALL.md).
