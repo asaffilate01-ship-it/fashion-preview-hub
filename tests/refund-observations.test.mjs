@@ -21,7 +21,7 @@ test("actual SQL: immutable observations, stale order and timestamp checks, disc
  sql.prepare("INSERT INTO commerce_orders VALUES(?,?,?,?,?,?,?)").run(order.id,order.orderNumber,order.sessionId,order.currency,order.total,order.revision,order.paymentStatus);
  const db={prepare(q){const s=sql.prepare(q);const b=(a=[])=>({bind(...v){return b(v)},first:()=>s.get(...a)??null,all:()=>({results:s.all(...a)}),run:()=>({meta:s.run(...a)})});return b();}};
  try{
- assert.deepEqual(await loadObservationOrder(db,order.orderNumber),order);
+ assert.deepEqual({...await loadObservationOrder(db,order.orderNumber)},order);
  const first=await recordRefundObservation(db,order,e,"test","Reviewed refund reference",actor,now);assert.equal(first.confirmedRefundMinorUnits,2500);assert.equal(first.discrepancy,false);
  assert.equal(await recordRefundObservation(db,order,e,"test","Duplicate observation",actor,now),null);
  const lower=await recordRefundObservation(db,order,{...e,confirmedRefundMinorUnits:1000,observedAt:later},"test","Provider amount lower",actor,later);
