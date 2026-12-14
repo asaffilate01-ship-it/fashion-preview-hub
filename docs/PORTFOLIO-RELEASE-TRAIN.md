@@ -74,3 +74,6 @@ P2/P4/P12: conservative whole-SKU persistent safety incident register, atomic ca
 
 ## Refund evidence batch
 P3/P12: separately authorised immutable provider observation history, test/live mode and discrepancy flags, current local revision checks and bounded response. No financial state mutation or payout reconciliation.
+
+## Integrated professional customer milestones
+P5/P6/P10/P12: main-site commercial and manufacturing planning projections linked to current quotation and proof with privacy-safe similar-enquiry flow. No separate Teams product, payment or production release.

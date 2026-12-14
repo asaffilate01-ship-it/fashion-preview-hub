@@ -20,14 +20,23 @@ export async function submitTrackedQuote(db:D1Database,email:string,requestId:st
  throw Error("Account link unavailable.");
  }catch(e){const won=await existing();if(won)return won.fingerprint===fingerprint?{kind:"duplicate" as const,reference:won.id}:{kind:"conflict" as const};throw e;}
 }
-type Row={id:string;department:string;category:string;product:string;quantity:number;createdAt:string;enquiry:string;quoteStatus:string|null;validUntil:string|null;expiresAt:string|null;proofStatus:string|null};
+type Row={id:string;department:string;category:string;product:string;quantity:number;createdAt:string;enquiry:string;quoteStatus:string|null;validUntil:string|null;expiresAt:string|null;proofStatus:string|null;handoverStatus:string|null;handoverCurrent:number;handoverChecks:number;planStatus:string|null;planCurrent:number;planChecks:number;planTarget:string|null};
 export async function listTrackedQuotes(db:D1Database,email:string,cursor:ProAccountCursor|null,now:string){
  const s=db.prepare(`SELECT l.id,l.department,l.category,l.product,l.quantity,l.created_at AS createdAt,q.status AS enquiry,
  (SELECT r.status FROM commerce_trade_prices p JOIN commerce_trade_price_reviews r ON r.price_id=p.id WHERE p.quote_question_id=q.id AND p.status='review_ready' AND p.revision=(SELECT MAX(n.revision) FROM commerce_trade_prices n WHERE n.quote_question_id=q.id)) AS quoteStatus,
  (SELECT p.valid_until FROM commerce_trade_prices p WHERE p.quote_question_id=q.id ORDER BY p.revision DESC LIMIT 1) AS validUntil,
  (SELECT r.token_expires_at FROM commerce_trade_prices p JOIN commerce_trade_price_reviews r ON r.price_id=p.id WHERE p.quote_question_id=q.id ORDER BY p.revision DESC LIMIT 1) AS expiresAt,
- (SELECT p.status FROM commerce_pro_proofs p WHERE p.quote_question_id=q.id ORDER BY p.version DESC LIMIT 1) AS proofStatus
+ (SELECT p.status FROM commerce_pro_proofs p WHERE p.quote_question_id=q.id ORDER BY p.version DESC LIMIT 1) AS proofStatus,
+ h.status AS handoverStatus,
+ CASE WHEN h.id IS NOT NULL AND lower(trim(h.buyer_email))=l.owner_email AND EXISTS(SELECT 1 FROM commerce_trade_prices p JOIN commerce_trade_price_reviews r ON r.price_id=p.id WHERE p.id=h.source_price_id AND r.id=h.source_review_id AND p.quote_question_id=q.id AND p.status='review_ready' AND r.status='accepted' AND p.revision=(SELECT MAX(n.revision) FROM commerce_trade_prices n WHERE n.quote_question_id=q.id)) THEN 1 ELSE 0 END AS handoverCurrent,
+ CASE WHEN h.buyer_details_reviewed=1 AND h.vat_treatment_reviewed=1 AND h.payment_terms_reviewed=1 AND h.specification_reviewed=1 AND (l.department<>'team-pro' OR EXISTS(SELECT 1 FROM commerce_pro_proofs pf WHERE pf.quote_question_id=q.id AND pf.status='customer_approved' AND pf.version=(SELECT MAX(n.version) FROM commerce_pro_proofs n WHERE n.quote_question_id=q.id))) THEN 1 ELSE 0 END AS handoverChecks,
+ pp.status AS planStatus,
+ CASE WHEN EXISTS(SELECT 1 FROM commerce_pro_proofs pf WHERE pf.id=pp.proof_id AND pf.quote_question_id=q.id AND pf.status='customer_approved' AND pf.version=(SELECT MAX(n.version) FROM commerce_pro_proofs n WHERE n.quote_question_id=q.id)) THEN 1 ELSE 0 END AS planCurrent,
+ CASE WHEN pp.supplier_confirmed=1 AND pp.technical_checked=1 AND pp.commercial_checked=1 AND pp.quality_checked=1 THEN 1 ELSE 0 END AS planChecks,
+ pp.target_date AS planTarget
  FROM commerce_pro_account_links l JOIN commerce_questions q ON q.id=l.question_id AND lower(trim(q.customer_email))=l.owner_email
+ LEFT JOIN commerce_trade_handovers h ON h.quote_question_id=q.id AND lower(trim(h.buyer_email))=l.owner_email
+ LEFT JOIN commerce_production_plans pp ON pp.quote_question_id=q.id
  WHERE l.owner_email=? AND substr(q.subject,1,11)='[PRO QUOTE]'`+(cursor?" AND (l.created_at,l.id)<(?,?)":"")+" ORDER BY l.created_at DESC,l.id DESC LIMIT 26");
  const result=await (cursor?s.bind(email,cursor.before,cursor.id):s.bind(email)).all<Row>();
  const rows=result.results??[],page=rows.slice(0,25),last=page.at(-1);
