@@ -5,13 +5,20 @@ export function refundReviewSettings(env:Record<string,string|undefined>){
  if(env.KALETHON_REFUND_RECONCILIATION_ENABLED!=="true"||!key||!/^rk_(test|live)_[A-Za-z0-9]+$/.test(key))return null;
  return {key,mode:key.startsWith("rk_live_")?"live":"test"};
 }
+async function boundedProviderJson(response:Response){
+ const size=response.headers.get("content-length");
+ if(size!==null&&(!/^\d+$/.test(size)||Number(size)>1048576))throw Error("Provider response too large.");
+ const reader=response.body?.getReader();if(!reader)throw Error("Missing provider response.");
+ let bytes=0,raw="";const decoder=new TextDecoder("utf-8",{fatal:true});
+ try{for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>1048576){await reader.cancel().catch(()=>{});throw Error("Provider response too large.");}raw+=decoder.decode(value,{stream:true});}return JSON.parse(raw+decoder.decode());}finally{reader.releaseLock();}
+}
 function record(x:unknown):Record<string,unknown>{if(!x||typeof x!=="object"||Array.isArray(x))throw Error("Invalid provider evidence.");return x as Record<string,unknown>;}
 export async function reviewStripeRefunds(order:RefundOrder,settings:NonNullable<ReturnType<typeof refundReviewSettings>>,fetcher:typeof fetch=fetch):Promise<RefundReview>{
  if(order.currency.toLowerCase()!=="gbp"||!Number.isSafeInteger(order.total)||order.total<=0||!/^cs_(test|live)_[A-Za-z0-9]{1,200}$/.test(order.sessionId)||!order.sessionId.startsWith("cs_"+settings.mode+"_"))throw Error("Order cannot be matched safely to the configured provider mode.");
  const read=async(path:string)=>{
   const r=await fetcher("https://api.stripe.com/v1/"+path,{method:"GET",headers:{Authorization:"Bearer "+settings.key},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(12000)});
   if(!r.ok)throw Error("Provider read unavailable.");
-  return record(await r.json());
+  return record(await boundedProviderJson(r));
  };
  const session=await read("checkout/sessions/"+encodeURIComponent(order.sessionId));
  if(session.object!=="checkout.session"||session.id!==order.sessionId||session.mode!=="payment"||session.status!=="complete"||session.payment_status!=="paid"||session.currency!=="gbp"||session.amount_total!==order.total||session.livemode!==(settings.mode==="live")||typeof session.payment_intent!=="string"||!/^pi_[A-Za-z0-9]{1,200}$/.test(session.payment_intent))throw Error("Session evidence does not match the order.");
