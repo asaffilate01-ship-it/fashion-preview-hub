@@ -71,3 +71,6 @@ P5/P6/P7/P10: account-scoped non-personal style templates in existing /pro/desig
 
 ## Product safety withdrawal batch
 P2/P4/P12: conservative whole-SKU persistent safety incident register, atomic catalogue withdrawal, prior and late order holds, packing/dispatch/republication/receipt-posting safeguards. No automatic safety release or external recall actions. See [safety hold](SAFETY-HOLD.md).
+
+## Refund evidence batch
+P3/P12: separately authorised immutable provider observation history, test/live mode and discrepancy flags, current local revision checks and bounded response. No financial state mutation or payout reconciliation.
