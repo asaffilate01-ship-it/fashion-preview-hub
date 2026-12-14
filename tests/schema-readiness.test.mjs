@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {readFileSync,readdirSync} from "node:fs";
 import {readSchemaReadiness,schemaGroups} from "../db/schema-readiness.ts";
+import {ensureCommerceSchema} from "../db/bootstrap.ts";
 function fixture(){
  const sql=new DatabaseSync(":memory:"),queries=[];
- const db={prepare(q){queries.push(q);const s=sql.prepare(q);const b=(a=[])=>({bind(...v){return b(v)},all:()=>({results:s.all(...a),success:true})});return b();}};
+ const db={prepare(q){queries.push(q);const s=sql.prepare(q);const b=(a=[])=>({bind(...v){return b(v)},all:()=>({results:s.all(...a),success:true}),run:()=>({meta:s.run(...a)})});return b();}};
  return {sql,db,queries};
 }
 test("all explicit migrations have a tested read-only object/column contract",async()=>{
@@ -13,10 +14,13 @@ test("all explicit migrations have a tested read-only object/column contract",as
  const directory=new URL("../db/migrations/",import.meta.url);
  const files=readdirSync(directory).filter(x=>x.endsWith(".sql")).sort();
  assert.deepEqual(schemaGroups.filter(g=>g.source.startsWith("db/migrations/")).map(g=>g.source.slice("db/migrations/".length)).sort(),files);
+ assert.equal((await readSchemaReadiness(db)).find(x=>x.id==="commerce").state,"missing");
+ await ensureCommerceSchema(db);
+ queries.length=0;
  for(const file of files)sql.exec(readFileSync(new URL(file,directory),"utf8"));
  const checks=await readSchemaReadiness(db);
  for(const g of checks.filter(x=>x.source.startsWith("db/migrations/")))assert.equal(g.state,"present",g.id);
- assert.equal(checks.find(x=>x.id==="commerce").state,"missing");
+
  assert.ok(queries.every(q=>/^SELECT /.test(q)&&!q.includes("SELECT *")));
  assert.ok(queries.filter(q=>!q.includes("sqlite_master")).every(q=>q.endsWith(" LIMIT 0")));
  sql.exec("DROP TRIGGER commerce_launch_preference_update");

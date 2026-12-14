@@ -68,3 +68,6 @@ P4/P12: current purchase-linked immutable preparation and separately gated exter
 
 ## Main-site reusable kit style library
 P5/P6/P7/P10: account-scoped non-personal style templates in existing /pro/designer, 30 per account, duplicate and deletion controls, explicit roster reset on load. No separate Teams product or user migration.
+
+## Product safety withdrawal batch
+P2/P4/P12: conservative whole-SKU persistent safety incident register, atomic catalogue withdrawal, prior and late order holds, packing/dispatch/republication/receipt-posting safeguards. No automatic safety release or external recall actions. See [safety hold](SAFETY-HOLD.md).
