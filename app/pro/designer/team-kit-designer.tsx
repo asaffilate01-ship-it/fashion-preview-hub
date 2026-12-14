@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import TeamRosterEditor from "./team-roster-editor";
+import AccountTemplates from "./account-templates";
 import { TEAM_ROSTER_SESSION_KEY, TEAM_ROSTER_DRAFT_VERSION, validateTeamRoster, teamRosterTotal, type TeamRosterEntry } from "@/lib/team-roster";
 import {
   defaultTeamDesign, normaliseTeamDesign, teamColours, teamPatterns, teamSports,
@@ -80,7 +81,7 @@ function KitMockup({ design, side }: { design: TeamDesign; side: "front" | "back
   );
 }
 
-export default function TeamKitDesigner() {
+export default function TeamKitDesigner({accountTemplates=false}:{accountTemplates?:boolean}) {
   const router=useRouter();
   const [design, setDesign] = useState<TeamDesign>(defaultTeamDesign);
   const [draftMessage, setDraftMessage] = useState("");
@@ -219,6 +220,7 @@ export default function TeamKitDesigner() {
             </label>
           </div>
         </div>
+        {accountTemplates&&<AccountTemplates design={design} onLoad={d=>{setDesign(d);setRoster([]);setDraftMessage("Reusable account style loaded. Add the new roster separately.");}}/>}
         <TeamRosterEditor roster={roster} onChange={(rows) => { setRoster(rows); setDraftMessage(""); }}
           onPreview={(row) => { update("playerName", row.name); update("playerNumber", row.number); }} />
         <div className={styles.actions}>

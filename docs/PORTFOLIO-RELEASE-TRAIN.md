@@ -65,3 +65,6 @@ P6/P11: separate opted-in account membership, auditable events and non-redeemabl
 
 ## Supplier order evidence batch
 P4/P12: current purchase-linked immutable preparation and separately gated external issuance, acknowledgement and cancellation evidence register; no supplier transmission, binding order, payment or stock mutation. See [supplier order evidence](SUPPLIER-ORDER-EVIDENCE.md).
+
+## Main-site reusable kit style library
+P5/P6/P7/P10: account-scoped non-personal style templates in existing /pro/designer, 30 per account, duplicate and deletion controls, explicit roster reset on load. No separate Teams product or user migration.
