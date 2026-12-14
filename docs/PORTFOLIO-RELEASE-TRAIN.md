@@ -77,3 +77,6 @@ P3/P12: separately authorised immutable provider observation history, test/live 
 
 ## Integrated professional customer milestones
 P5/P6/P10/P12: main-site commercial and manufacturing planning projections linked to current quotation and proof with privacy-safe similar-enquiry flow. No separate Teams product, payment or production release.
+
+## Production planning concurrency guard
+P1/P4/P6/P12: exact proof recheck and unique audit-event gate in atomic production-plan updates; bounded same-origin staff mutations; stale/missing artwork cannot show release-planning readiness. No factory, payment or production activation.
