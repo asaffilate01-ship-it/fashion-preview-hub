@@ -2,12 +2,24 @@ name: KALËTHON quality checks
 
 on:
   pull_request:
-    branches: [main]
+    branches:
+    - main
+    paths-ignore:
+    - README.md
+    - docs/**/*.md
   push:
-    branches: [main]
+    branches:
+    - main
+    paths-ignore:
+    - README.md
+    - docs/**/*.md
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-quality-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   quality:
